@@ -121,8 +121,11 @@ hidden or a named image; the 404's heading a git error line (`fatal: ...`); and 
 from the vendored tokens and fails if any reaches a used rule, a used custom property, the HTML or a script in the build (the vendored definitions, rules for
 classes no page uses and values `theme.css` overrides are not findings). The contrast of every themed pair is separate: `node docs/scripts/theme-contrast.mjs`
 prints it, and its test in `pnpm docs:test` fails under 4.5:1 (text) or 3:1 (controls, rings).
-Plan §9 Q3 added, on every page: an `og:image` that is an absolute URL under `https://northguild.dev/worktree/` and a file in the build, 1200×630 by the
-file's own header, with `og:image:type`, `:width` and `:height` saying what the file is; a `twitter:image` that is the same URL; and alt text for both. On
+Plan §9 Q3 added the share image, and #286 (2026-11-29) replaced the single JPEG with a PNG card per page. On every page, the 404 and `/dox/`: an `og:image` that is exactly
+`https://northguild.dev/worktree/og/<key>.png?v=<12 lowercase hex>`, where the hash is the first 12 hex characters of the built file's SHA-256, and the file is a PNG by
+its own header (a JPEG fails), 1200×630 and at most 307,200 bytes (WhatsApp skips a preview over 300 KB), with `og:image:type` `image/png` and `og:image:width` and `:height`
+saying 1200 and 630; a `twitter:image` equal to the `og:image`; exactly one `og:locale`, `en_US`; and `og:image:alt` and `twitter:image:alt` both present and neither the
+page's title. The card is the page's own (its path, `commands/branch` for `commands/branch/`), except the landing, the 404 and `/dox/`, which name `site` (`site.png`). On
 every page and the 404, a `<link rel="icon">`, with every icon link (`icon`, `shortcut icon`, `apple-touch-icon`) naming a regular file in the build; and a
 `<title>` that is its `og:title` and `og:site_name` joined by GMT's ` · ` (2026-11-04, replacing ` | `), or its `og:title` alone where that names the site. The script's own test,
 `docs/scripts/audit-dist.test.mjs`, runs under `pnpm docs:test` (the docs Vitest config takes any `*.test.mjs`).
@@ -193,6 +196,11 @@ test that genuinely has to be skipped is a conversation, not an edit to this pat
   refuses to run when `CI` is set. They need `wrangler login` and the network. `evals:live --help` and a run with no Worker at
   `--base` spend nothing. A run with `--write-baseline` rewrites `docs/evals/live-<brainId>.json`. Never run them to verify anything;
   the runbook is `docs/evals/README.md`. `wrangler deploy --dry-run --env evals` is safe and credential-free.
+- **`node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON docs/scripts/build-og-art.mjs`** — generation, not verification. It *writes*
+  the committed `docs/src/assets/og-art.png` (the share cards' art), exits 1 without writing when the text's contrast is under 4.5:1 or
+  the PNG is over 307,200 bytes, and is run by hand when the art should change, never by the build. Commit the PNG with the change;
+  `build-og-art.test.mjs` in `pnpm docs:test` fails when the committed file's pixels differ from what the script draws now
+  (pixels, not bytes: the PNG's deflate differs by CPU, so a file drawn on macOS is a byte longer on CI's Linux).
 - **`pnpm changeset:add`** — not a gate: interactive (it prompts for a bump level and a description) and it
   writes a `.changeset/*.md` file. Run it when a change owes a release note, per [`release.md`](release.md).
 - **`pnpm changeset:status`** — not a gate: it compares against `origin/main`, so it needs that ref and a

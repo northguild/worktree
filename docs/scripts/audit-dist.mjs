@@ -41,13 +41,19 @@
  * Also (#352 phase 4, D7, the sound engine): no page, the 404 included, loads the engine up front (a script, a
  * modulepreload, or a static import); `cue.ts`'s dynamic `import()` is the only way to it.
  *
- * Also (plan §9 Q3, the share preview and the favicon): every page has an `og:image` that is an absolute URL under the
- * site and names a file in the build, a `twitter:image` that is the same URL, and alt text for both; and every page and
- * the 404 link an icon (`rel="icon"`), with every icon link (`icon`, `shortcut icon`, `apple-touch-icon`) naming a file
- * in the build, a regular file and not a directory. The favicon 404'd on every page until then, and nothing noticed. The
- * og:image is 1200×630 (plan §4.4), read from the file's own header, and `og:image:type`, `:width` and `:height` say what
- * the file is. Every page's and the 404's `<title>` is its `og:title` and `og:site_name` joined by GMT's ` · ` (the user,
- * 2026-11-04, replacing Starlight's default ` | `), or its `og:title` alone where that already names the site.
+ * Also (plan §9 Q3, the favicon): every page and the 404 link an icon (`rel="icon"`), with every icon link (`icon`,
+ * `shortcut icon`, `apple-touch-icon`) naming a file in the build, a regular file and not a directory. The favicon 404'd on
+ * every page until then, and nothing noticed. Every page's and the 404's `<title>` is its `og:title` and `og:site_name`
+ * joined by GMT's ` · ` (the user, 2026-11-04, replacing Starlight's default ` | `), or its `og:title` alone where that
+ * already names the site.
+ *
+ * Also (#286 phase 5, D6, D9, the share cards): `auditShare` runs on the 29 pages, the 404 and `/dox/`, one failure line per
+ * rule. `og:image` is exactly `https://northguild.dev/worktree/og/<key>.png?v=<12 lowercase hex>`; the hash is the first 12
+ * hex characters of the built file's SHA-256; the file is a PNG by its own header (a JPEG fails), 1200×630, at most 307,200
+ * bytes (WhatsApp skips a preview over 300 KB); `og:image:type` is `image/png` and `og:image:width` and `:height` say
+ * 1200 and 630; `twitter:image` is the `og:image`; there is exactly one `og:locale`, `en_US`; `og:image:alt` and
+ * `twitter:image:alt` are present and neither is the page's title; and the card is the page's own (its path is its key,
+ * `commands/branch` for `commands/branch/`), except the landing, the 404 and `/dox/`, which name `site`.
  *
  * Also (#352, the settings gear replaces the theme toggle): no page has a `starlight-theme-select`, the theme provider's
  * script (the override, not Starlight's) is inline in `<head>` so the theme is set before first paint, and each page's
@@ -99,6 +105,7 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -121,10 +128,12 @@ const BASE_PATH = new URL(ORIGIN).pathname;
  * Undefined for anything outside the site. The build is written without the base (stage:deploy adds it).
  */
 function builtFileOf(href, dist) {
-  const path = href.startsWith(ORIGIN)
-    ? href.slice(ORIGIN.length)
-    : href.startsWith(BASE_PATH)
-      ? href.slice(BASE_PATH.length)
+  // A static file server ignores a URL's query and fragment, so the file is the path alone.
+  const bare = href.split(/[?#]/)[0];
+  const path = bare.startsWith(ORIGIN)
+    ? bare.slice(ORIGIN.length)
+    : bare.startsWith(BASE_PATH)
+      ? bare.slice(BASE_PATH.length)
       : undefined;
   return path === undefined || path === "" ? undefined : join(dist, path);
 }
@@ -176,8 +185,104 @@ export function imageSize(bytes) {
   return undefined;
 }
 
-/** Plan §4.4: a 1200×630 preview image. */
-const PREVIEW_SIZE = { width: 1200, height: 630 };
+/** The share card (#286): 1200×630, and WhatsApp skips a preview over 300 KB (307,200 bytes). */
+const CARD_SIZE = { width: 1200, height: 630 };
+const CARD_MAX_BYTES = 307_200;
+/** `og:image`: the build's `/og/` route, a page's key (its route id, `/` kept), and the first 12 hex of the file's SHA-256. */
+const CARD_URL = new RegExp(
+  `^${ORIGIN.replaceAll(".", "\\.")}og/([a-z0-9][a-z0-9/-]*)\\.png\\?v=([0-9a-f]{12})$`,
+);
+
+/**
+ * The share-card rules (#286 D6, D9) for one page's HTML, as failure rules without a page prefix. `key` is the card the
+ * page must name: its path (`commands/branch`), or `site` for the landing, the 404 and `/dox/`. A page of the 29 reaches it
+ * from `auditPage`, the 404 from `auditSite` and `/dox/` from `auditDox`, because those two have rule sets of their own.
+ */
+function auditShare(html, dist, key) {
+  const failures = [];
+  const fail = (rule) => failures.push(rule);
+  const metas = tagsOf(html, "meta");
+  const metaContent = (name, value) =>
+    metas.find((m) => m[name] === value)?.content;
+
+  const image = metaContent("property", "og:image");
+  if (!image) fail("no og:image tag");
+  else {
+    const card = CARD_URL.exec(image);
+    if (!card)
+      fail(
+        `og:image is ${image}, expected ${ORIGIN}og/<key>.png?v=<12 lowercase hex>`,
+      );
+    else if (card[1] !== key)
+      fail(
+        card[1] === "site"
+          ? `og:image is the site card, expected the page's own (${ORIGIN}og/${key}.png)`
+          : `og:image names the card ${card[1]}, expected ${key}`,
+      );
+    if (!isBuiltFile(image, dist))
+      fail(`og:image ${image} is not a file in the build`);
+    else {
+      const bytes = readFileSync(builtFileOf(image, dist));
+      const digest = createHash("sha256").update(bytes).digest("hex");
+      if (card && card[2] !== digest.slice(0, 12))
+        fail(
+          `og:image ?v=${card[2]} is not the first 12 hex of the file's SHA-256 (${digest.slice(0, 12)})`,
+        );
+      const size = imageSize(bytes);
+      if (size?.type !== "image/png")
+        fail(`og:image ${image} is not a PNG (by its own header)`);
+      else {
+        if (size.width !== CARD_SIZE.width || size.height !== CARD_SIZE.height)
+          fail(
+            `og:image is ${size.width}×${size.height}, expected ${CARD_SIZE.width}×${CARD_SIZE.height}`,
+          );
+        if (bytes.length > CARD_MAX_BYTES)
+          fail(
+            `og:image is ${bytes.length} bytes, over the ${CARD_MAX_BYTES}-byte limit`,
+          );
+      }
+    }
+  }
+  const type = metaContent("property", "og:image:type");
+  if (type !== "image/png")
+    fail(`og:image:type is ${type ?? "missing"}, expected image/png`);
+  const width = metaContent("property", "og:image:width");
+  const height = metaContent("property", "og:image:height");
+  if (width !== String(CARD_SIZE.width) || height !== String(CARD_SIZE.height))
+    fail(
+      `og:image:width and og:image:height say ${width ?? "missing"}×${height ?? "missing"}, expected ${CARD_SIZE.width}×${CARD_SIZE.height}`,
+    );
+
+  const twitterImage = metaContent("name", "twitter:image");
+  if (!twitterImage) fail("no twitter:image tag");
+  else if (image && twitterImage !== image)
+    fail(`twitter:image is ${twitterImage}, expected the og:image (${image})`);
+
+  const locales = metas.filter((m) => m.property === "og:locale");
+  if (locales.length !== 1)
+    fail(`${locales.length} og:locale tags, expected exactly 1`);
+  else if (locales[0].content !== "en_US")
+    fail(`og:locale is ${locales[0].content}, expected en_US`);
+
+  // The alt says what the card shows; the page's title (og:title, else <title>, as auditTitle reads it) is not that.
+  const title = decode(
+    metaContent("property", "og:title") ??
+      html.match(/<title>([^<]*)<\/title>/)?.[1] ??
+      "",
+  );
+  for (const [kind, name, tag] of [
+    ["property", "og:image:alt", "og:image:alt"],
+    ["name", "twitter:image:alt", "twitter:image:alt"],
+  ]) {
+    const alt = metaContent(kind, name);
+    if (!alt) fail(`no ${tag} tag`);
+    else if (title !== "" && decode(alt) === title)
+      fail(
+        `${tag} is the page's title ("${title}"), not a description of the card`,
+      );
+  }
+  return failures;
+}
 
 /**
  * The title is the page's own (its `og:title`) and the site's (`og:site_name`), joined by GMT's middle dot ` · ` (the user,
@@ -1764,48 +1869,8 @@ async function auditPage(path, dist, descriptions, options) {
   if (card === undefined) fail("no twitter:card tag");
   else if (card !== "summary_large_image")
     fail(`twitter:card is ${card}, expected summary_large_image`);
-  // The share preview (plan §9 Q3): crawlers need an absolute URL, and a URL that 404s shows no card at all.
-  const image = metaContent("property", "og:image");
-  if (!image) fail("no og:image tag");
-  else if (!image.startsWith(ORIGIN))
-    fail(`og:image is ${image}, expected an absolute URL under ${ORIGIN}`);
-  else if (!isBuiltFile(image, dist))
-    fail(`og:image ${image} is not a file in the build`);
-  else {
-    // What the tags declare must be what the file is, and the file what plan §4.4 asks for.
-    const size = imageSize(readFileSync(builtFileOf(image, dist)));
-    const declared = {
-      type: metaContent("property", "og:image:type"),
-      width: metaContent("property", "og:image:width"),
-      height: metaContent("property", "og:image:height"),
-    };
-    if (!size) fail(`og:image ${image} is not a PNG or a JPEG`);
-    else {
-      if (
-        size.width !== PREVIEW_SIZE.width ||
-        size.height !== PREVIEW_SIZE.height
-      )
-        fail(
-          `og:image is ${size.width}×${size.height}, expected ${PREVIEW_SIZE.width}×${PREVIEW_SIZE.height}`,
-        );
-      if (
-        declared.width !== String(size.width) ||
-        declared.height !== String(size.height)
-      )
-        fail(
-          `og:image:width and og:image:height say ${declared.width}×${declared.height}, the file is ${size.width}×${size.height}`,
-        );
-      if (declared.type !== size.type)
-        fail(`og:image:type is ${declared.type}, the file is ${size.type}`);
-    }
-  }
-  const twitterImage = metaContent("name", "twitter:image");
-  if (!twitterImage) fail("no twitter:image tag");
-  else if (twitterImage !== image)
-    fail(`twitter:image is ${twitterImage}, expected the og:image (${image})`);
-  if (!metaContent("property", "og:image:alt")) fail("no og:image:alt tag");
-  if (!metaContent("name", "twitter:image:alt"))
-    fail("no twitter:image:alt tag");
+  for (const rule of auditShare(html, dist, path === "" ? "site" : path))
+    fail(rule);
   for (const rule of auditIcons(html, dist)) fail(rule);
   for (const rule of auditDescribedBy(html, dist)) fail(rule);
   for (const rule of auditTitle(html)) fail(rule);
@@ -2118,6 +2183,7 @@ async function auditDox(dist) {
 
   // The header, the controls and the graphics are the site-wide rules, with the one difference that the page is the chat,
   // so its header's Dox link is the current page.
+  for (const rule of auditShare(html, dist, "site")) fail(rule);
   failures.push(...auditHeader(html, "/dox/", { onDox: true }));
   failures.push(...auditControls(html, "/dox/"));
   failures.push(...auditSvgs(html, "/dox/"));
@@ -2184,6 +2250,7 @@ async function auditSite(dist) {
     failures.push(...auditNotFound(notFound));
     for (const rule of [
       ...auditIcons(notFound, dist),
+      ...auditShare(notFound, dist, "site"),
       ...auditTitle(notFound, { reportMissing: true }),
     ])
       failures.push(`404.html: ${rule}`);

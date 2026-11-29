@@ -25,7 +25,7 @@ import {
   RINGS,
   STEM,
   TRUNK,
-} from "./geometry";
+} from "./geometry.ts";
 
 const TAU = Math.PI * 2;
 
