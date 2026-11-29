@@ -23,3 +23,10 @@ phase; `/feature-close` deletes this file.
 - Test-side: `docsEntries` is duplicated in both test files; `JSON.parse(...) as string` in `og-cards.test.ts`; the page counts (30 files, 29 keys) need editing whenever a page is added.
 - Pre-existing, not this feature's: `llms-txt.ts:12`'s comment cites `commands/index` as an entry id; Astro's id is `commands`.
 - Fixed in-phase after Gate 2: both test fixtures built ids like `commands/index`; they now drop `/index` as Astro does.
+
+## Phase 3 — the `/og/` route
+
+- `[...route].ts` casts `png as Uint8Array<ArrayBuffer>` with no comment; it covers for `renderCard`'s own `Promise<Uint8Array>` signature. A comment, `new Uint8Array(png)`, or a tighter return type would each settle it.
+- The props type `Awaited<ReturnType<typeof getStaticPaths>>[number]["props"]` could be Astro's `InferGetStaticPropsType<typeof getStaticPaths>`.
+- `getStaticPaths` and `GET` are exported arrows (as `llms.txt.ts` does) where `typescript/rules.md` asks for `function` declarations.
+- Nothing pins the route's key-to-file mapping until Phase 5's audit rules (card file exists, PNG, 1200×630, ≤ 307,200 bytes); hold Phase 5 to it.
