@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -223,16 +223,27 @@ const ICONS = [
   '<link rel="icon" href="/worktree/favicon.ico" sizes="32x32"/>',
   '<link rel="apple-touch-icon" href="/worktree/apple-touch-icon.png"/>',
 ].join("\n");
-const PREVIEW = "https://northguild.dev/worktree/og-image.jpg";
-const PREVIEW_TAGS = [
-  `<meta property="og:image" content="${PREVIEW}"/>`,
-  '<meta property="og:image:type" content="image/jpeg"/>',
-  '<meta property="og:image:width" content="1200"/>',
-  '<meta property="og:image:height" content="630"/>',
-  '<meta property="og:image:alt" content="The landing."/>',
-  `<meta name="twitter:image" content="${PREVIEW}"/>`,
-  '<meta name="twitter:image:alt" content="The landing."/>',
-].join("\n");
+// #286: the share card is `og/<key>.png` (the page's route id; `site` for the landing, the 404 and /dox/), with `?v=` the
+// first 12 hex of its SHA-256. The hash is computed here by node:crypto from the fixture's own bytes, never by the audit.
+const sha12 = (bytes) =>
+  createHash("sha256").update(bytes).digest("hex").slice(0, 12);
+const keyOf = (path) => (path === "" ? "site" : path);
+// A card is a valid PNG header plus the key's own bytes, so every card has a hash of its own.
+const cardFile = (key) => Buffer.concat([png(1200, 630), Buffer.from(key)]);
+const cardUrl = (key, bytes = cardFile(key)) =>
+  `${ORIGIN}og/${key}.png?v=${sha12(bytes)}`;
+const altOf = (key) => `A card for ${key}.`;
+const previewTags = (key) =>
+  [
+    `<meta property="og:image" content="${cardUrl(key)}"/>`,
+    '<meta property="og:image:type" content="image/png"/>',
+    '<meta property="og:image:width" content="1200"/>',
+    '<meta property="og:image:height" content="630"/>',
+    `<meta property="og:image:alt" content="${altOf(key)}"/>`,
+    `<meta name="twitter:image" content="${cardUrl(key)}"/>`,
+    `<meta name="twitter:image:alt" content="${altOf(key)}"/>`,
+    '<meta property="og:locale" content="en_US"/>',
+  ].join("\n");
 
 function jpeg(width, height) {
   const app0 = [0xff, 0xe0, 0x00, 0x04, 0x00, 0x00];
@@ -304,7 +315,7 @@ function page(path, overrides = {}) {
     `<meta property="og:url" content="${url(path)}"/>`,
     `<meta property="og:site_name" content="@northguild/worktree"/>`,
     `<meta name="twitter:card" content="summary_large_image"/>`,
-    overrides.preview ?? PREVIEW_TAGS,
+    overrides.preview ?? previewTags(keyOf(path)),
     overrides.icons ?? ICONS,
     overrides.describedby ?? LLMS_LINK,
     `<meta name="description" content="${description}"/>`,
@@ -325,6 +336,7 @@ function notFoundPage(overrides = {}) {
     overrides.og ??
       '<meta property="og:title" content="Page not found"/><meta property="og:site_name" content="@northguild/worktree"/>',
     overrides.icons ?? ICONS,
+    previewTags("site"),
     overrides.head ?? "",
     "</head><body>",
     overrides.header ?? HEADER,
@@ -355,6 +367,7 @@ function doxPage(overrides = {}) {
     THEME_PROVIDER,
     `<title>${overrides.title ?? DOX_TITLE}</title>`,
     overrides.robots ?? '<meta name="robots" content="noindex"/>',
+    previewTags("site"),
     overrides.shell ?? DOX_SHELL_SCRIPT,
     DOX_STYLESHEET,
     "</head><body>",
@@ -422,7 +435,8 @@ beforeEach(async () => {
   await write(dist, "_astro/particles.jkljkl.js", "export const effect = 1;");
   for (const file of ["favicon.svg", "favicon.ico", "apple-touch-icon.png"])
     await write(dist, file, "x");
-  await write(dist, "og-image.jpg", jpeg(1200, 630));
+  for (const key of ["site", ...PATHS.filter((p) => p !== "")])
+    await write(dist, `og/${key}.png`, cardFile(key));
 });
 
 afterEach(async () => {
@@ -573,7 +587,22 @@ describe("auditDist", () => {
     expect((await audit()).some((f) => /twitter:card/.test(f))).toBe(true);
   });
 
-  describe("the share preview (plan §9 Q3)", () => {
+  // #286 phase 5 (D6, D9): one failing fixture per rule, each breaking that rule alone. The values come from the plan's §8
+  // table: 1200×630, 307,200 bytes, `en_US`, and the first 12 hex of the file's SHA-256 (node:crypto, above).
+  describe("the share cards (#286)", () => {
+    const FAQ = cardUrl("faq");
+    const faqHtml = async () => readFile(join(dist, htmlPath("faq")), "utf8");
+    // Points faq's tags at a card of other bytes (and a matching hash) written in place of its own.
+    const replaceCard = async (bytes) => {
+      await write(dist, "og/faq.png", bytes);
+      await rewrite("faq", (html) =>
+        html.replace(
+          /og\/faq\.png\?v=[0-9a-f]{12}/g,
+          `og/faq.png?v=${sha12(bytes)}`,
+        ),
+      );
+    };
+
     it.each([
       ["og:image", /<meta property="og:image" [^>]*>/],
       ["twitter:image", /<meta name="twitter:image" [^>]*>/],
@@ -582,80 +611,253 @@ describe("auditDist", () => {
     ])("fails a page missing %s", async (tag, pattern) => {
       await rewrite("faq", (html) => html.replace(pattern, ""));
       const failures = await audit();
-      // A missing og:image also leaves twitter:image naming something else; either way, only faq fails.
-      expect(failures.length).toBeGreaterThan(0);
-      expect(failures.every((f) => f.startsWith("/faq/:"))).toBe(true);
-      expect(failures.some((f) => f.includes(`no ${tag} tag`))).toBe(true);
+      expect(failures).toEqual([`/faq/: no ${tag} tag`]);
     });
 
-    it("fails an og:image that is not an absolute URL under the site", async () => {
-      await rewrite("faq", (html) =>
-        html.replaceAll(PREVIEW, "/worktree/og-image.jpg"),
-      );
+    it.each([
+      ["a relative URL", FAQ.replace(ORIGIN, "/worktree/")],
+      ["no ?v= query", `${ORIGIN}og/faq.png`],
+      ["uppercase hex", FAQ.replace(/v=.*/, (v) => v.toUpperCase())],
+      ["eleven hex characters", FAQ.slice(0, -1)],
+      ["thirteen hex characters", `${FAQ}0`],
+      ["a second query", `${FAQ}&x=1`],
+    ])("fails an og:image with %s", async (_name, bad) => {
+      await rewrite("faq", (html) => html.replaceAll(FAQ, bad));
       expect(await audit()).toEqual([
-        "/faq/: og:image is /worktree/og-image.jpg, expected an absolute URL under https://northguild.dev/worktree/",
+        `/faq/: og:image is ${bad}, expected ${ORIGIN}og/<key>.png?v=<12 lowercase hex>`,
       ]);
     });
 
     it("fails an og:image whose file is not in the build", async () => {
-      await rm(join(dist, "og-image.jpg"));
-      const failures = await audit();
-      expect(failures).toContain(
-        `/faq/: og:image ${PREVIEW} is not a file in the build`,
-      );
-      expect(failures).toHaveLength(PATHS.length);
-    });
-
-    it("reads the file behind an og:image URL that carries a ?v= query", async () => {
-      // A static file server ignores a URL's query, so `og-image.jpg?v=<hash>` is the file `og-image.jpg`.
-      await rewrite("faq", (html) =>
-        html.replaceAll(PREVIEW, `${PREVIEW}?v=0123456789ab`),
-      );
-      expect(await audit()).toEqual([]);
-    });
-
-    it("fails a preview that is not 1200×630, saying what the file is", async () => {
-      await write(dist, "og-image.jpg", jpeg(1440, 756));
-      const failures = await audit();
-      expect(failures).toContain(
-        "/faq/: og:image is 1440×756, expected 1200×630",
-      );
-      expect(failures).toContain(
-        "/faq/: og:image:width and og:image:height say 1200×630, the file is 1440×756",
-      );
-      expect(failures).toHaveLength(PATHS.length * 2);
-    });
-
-    it("fails declared tags that disagree with the file", async () => {
-      await rewrite("faq", (html) =>
-        html
-          .replace('content="1200"/>', 'content="1201"/>')
-          .replace('content="image/jpeg"/>', 'content="image/png"/>'),
-      );
+      await rm(join(dist, "og/faq.png"));
       expect(await audit()).toEqual([
-        "/faq/: og:image:width and og:image:height say 1201×630, the file is 1200×630",
-        "/faq/: og:image:type is image/png, the file is image/jpeg",
+        `/faq/: og:image ${FAQ} is not a file in the build`,
       ]);
     });
 
-    it("fails a preview that is not an image", async () => {
-      await write(dist, "og-image.jpg", "x");
-      expect((await audit()).filter((f) => f.startsWith("/faq/:"))).toEqual([
-        `/faq/: og:image ${PREVIEW} is not a PNG or a JPEG`,
+    it("reads the file behind the ?v= query, not a file named with it", async () => {
+      // A static file server ignores a URL's query. Other bytes, so another hash: the file is `og/faq.png`, and no file
+      // named `faq.png?v=...` exists.
+      await replaceCard(Buffer.concat([png(1200, 630), Buffer.from("again")]));
+      expect(await audit()).toEqual([]);
+    });
+
+    it("fails a ?v= that is not the file's SHA-256, naming the file's", async () => {
+      const wrong = "0123456789ab";
+      await rewrite("faq", (html) =>
+        html.replaceAll(`?v=${sha12(cardFile("faq"))}`, `?v=${wrong}`),
+      );
+      expect(await audit()).toEqual([
+        `/faq/: og:image ?v=${wrong} is not the first 12 hex of the file's SHA-256 (${sha12(cardFile("faq"))})`,
+      ]);
+    });
+
+    it("fails a card that is a JPEG, even with the right hash and the right size", async () => {
+      await replaceCard(jpeg(1200, 630));
+      expect(await audit()).toEqual([
+        `/faq/: og:image ${cardUrl("faq", jpeg(1200, 630))} is not a PNG (by its own header)`,
+      ]);
+    });
+
+    it("fails a card that is not an image", async () => {
+      await replaceCard(Buffer.from("x"));
+      expect(await audit()).toEqual([
+        `/faq/: og:image ${cardUrl("faq", Buffer.from("x"))} is not a PNG (by its own header)`,
+      ]);
+    });
+
+    it("fails a card that is not 1200×630, the tags still saying 1200×630", async () => {
+      await replaceCard(png(1440, 756));
+      expect(await audit()).toEqual([
+        "/faq/: og:image is 1440×756, expected 1200×630",
+      ]);
+    });
+
+    it("accepts a card of exactly 307,200 bytes and fails one of 307,201", async () => {
+      // 307,200 = 300 × 1024, the issue's WhatsApp limit.
+      const at = (n) => Buffer.concat([png(1200, 630), Buffer.alloc(n - 33)]);
+      await replaceCard(at(307_200));
+      expect(await audit()).toEqual([]);
+      await replaceCard(at(307_201));
+      expect(await audit()).toEqual([
+        "/faq/: og:image is 307201 bytes, over the 307200-byte limit",
+      ]);
+    });
+
+    it.each([
+      [
+        "a JPEG",
+        "image/jpeg",
+        "og:image:type is image/jpeg, expected image/png",
+      ],
+      ["nothing", undefined, "og:image:type is missing, expected image/png"],
+    ])("fails an og:image:type of %s", async (_name, type, failure) => {
+      await rewrite("faq", (html) =>
+        html.replace(
+          '<meta property="og:image:type" content="image/png"/>',
+          type ? `<meta property="og:image:type" content="${type}"/>` : "",
+        ),
+      );
+      expect(await audit()).toEqual([`/faq/: ${failure}`]);
+    });
+
+    it.each([
+      ["width", "1200", "1201", "1201×630"],
+      ["height", "630", "631", "1200×631"],
+    ])("fails an og:image:%s that is not the card's", async (name, good, bad, said) => {
+      await rewrite("faq", (html) =>
+        html.replace(
+          `<meta property="og:image:${name}" content="${good}"/>`,
+          `<meta property="og:image:${name}" content="${bad}"/>`,
+        ),
+      );
+      expect(await audit()).toEqual([
+        `/faq/: og:image:width and og:image:height say ${said}, expected 1200×630`,
       ]);
     });
 
     it("fails a twitter:image that is not the og:image", async () => {
-      const other = "https://northguild.dev/worktree/favicon.ico";
+      const other = cardUrl("site");
       await rewrite("faq", (html) =>
         html.replace(
-          `<meta name="twitter:image" content="${PREVIEW}"/>`,
+          `<meta name="twitter:image" content="${FAQ}"/>`,
           `<meta name="twitter:image" content="${other}"/>`,
         ),
       );
       expect(await audit()).toEqual([
-        `/faq/: twitter:image is ${other}, expected the og:image (${PREVIEW})`,
+        `/faq/: twitter:image is ${other}, expected the og:image (${FAQ})`,
       ]);
+    });
+
+    it.each([
+      ["Starlight's own en", "en", "og:locale is en, expected en_US"],
+      ["a bare language", "en-US", "og:locale is en-US, expected en_US"],
+    ])("fails an og:locale of %s", async (_name, locale, failure) => {
+      await rewrite("faq", (html) =>
+        html.replace('content="en_US"', `content="${locale}"`),
+      );
+      expect(await audit()).toEqual([`/faq/: ${failure}`]);
+    });
+
+    it("fails a page with no og:locale and one with two", async () => {
+      const tag = '<meta property="og:locale" content="en_US"/>';
+      await rewrite("faq", (html) => html.replace(tag, ""));
+      expect(await audit()).toEqual([
+        "/faq/: 0 og:locale tags, expected exactly 1",
+      ]);
+      await rewrite("faq", (html) =>
+        html.replace("</head>", `${tag}${tag}</head>`),
+      );
+      expect(await audit()).toEqual([
+        "/faq/: 2 og:locale tags, expected exactly 1",
+      ]);
+    });
+
+    it.each([
+      ["og:image:alt", "property"],
+      ["twitter:image:alt", "name"],
+    ])("fails an %s that is the page's title", async (tag, kind) => {
+      await rewrite("faq", (html) =>
+        html.replace(
+          `<meta ${kind}="${tag}" content="${altOf("faq")}"/>`,
+          `<meta ${kind}="${tag}" content="faq"/>`,
+        ),
+      );
+      expect(await audit()).toEqual([
+        `/faq/: ${tag} is the page's title ("faq"), not a description of the card`,
+      ]);
+    });
+
+    it("reads the title from og:title, entities decoded, as the audit does elsewhere", async () => {
+      await rewrite("faq", (html) =>
+        html
+          .replace('og:title" content="faq"', 'og:title" content="Q &amp; A"')
+          .replace("<title>faq ·", "<title>Q &amp; A ·")
+          .replace(altOf("faq"), "Q &amp; A")
+          .replace(altOf("faq"), "Q &amp; A"),
+      );
+      const failures = (await audit()).filter((f) => f.includes("title"));
+      expect(failures).toEqual([
+        `/faq/: og:image:alt is the page's title ("Q & A"), not a description of the card`,
+        `/faq/: twitter:image:alt is the page's title ("Q & A"), not a description of the card`,
+      ]);
+    });
+
+    it("fails a page that names the site card instead of its own", async () => {
+      const site = cardUrl("site");
+      await rewrite("faq", (html) => html.replaceAll(FAQ, site));
+      expect(await audit()).toEqual([
+        `/faq/: og:image is the site card, expected the page's own (${ORIGIN}og/faq.png)`,
+      ]);
+    });
+
+    it("fails a page that names another page's card", async () => {
+      await rewrite("faq", (html) =>
+        html.replaceAll(FAQ, cardUrl("changelog")),
+      );
+      expect(await audit()).toEqual([
+        "/faq/: og:image names the card changelog, expected faq",
+      ]);
+    });
+
+    it("keys a nested page by its route id, slash kept", async () => {
+      await rewrite("commands/branch", (html) =>
+        html.replaceAll(cardUrl("commands/branch"), cardUrl("commands")),
+      );
+      expect(await audit()).toEqual([
+        "/commands/branch/: og:image names the card commands, expected commands/branch",
+      ]);
+    });
+
+    it("fails the landing when it names a page's card instead of the site card", async () => {
+      await rewrite("", (html) =>
+        html.replaceAll(cardUrl("site"), cardUrl("faq")),
+      );
+      expect(await audit()).toEqual([
+        "/ (root): og:image names the card faq, expected site",
+      ]);
+    });
+
+    // The 404 and /dox/ have rule sets of their own, so the share rules run from auditSite and auditDox for them, with the
+    // site card as the key; a 404 and a /dox/ that break a rule are named by their own prefix.
+    it("fails the 404 for a rule broken, and for a card that is not the site's", async () => {
+      await write(dist, "404.html", notFoundPage());
+      await rewrite("", (html) => html); // the landing is untouched
+      const file = join(dist, "404.html");
+      const html = await readFile(file, "utf8");
+      await writeFile(file, html.replaceAll(cardUrl("site"), cardUrl("faq")));
+      expect(await audit()).toEqual([
+        "404.html: og:image names the card faq, expected site",
+      ]);
+      await writeFile(file, html.replace('content="en_US"', 'content="en"'));
+      expect(await audit()).toEqual([
+        "404.html: og:locale is en, expected en_US",
+      ]);
+    });
+
+    it("fails /dox/ for a rule broken, and for a card that is not the site's", async () => {
+      const file = join(dist, "dox/index.html");
+      const html = await readFile(file, "utf8");
+      await writeFile(file, html.replaceAll(cardUrl("site"), cardUrl("faq")));
+      expect(await audit()).toEqual([
+        "/dox/: og:image names the card faq, expected site",
+      ]);
+      await writeFile(
+        file,
+        html.replace(/<meta name="twitter:image:alt"[^>]*>/, ""),
+      );
+      expect(await audit()).toEqual(["/dox/: no twitter:image:alt tag"]);
+    });
+
+    it("fails the 404 and /dox/ for a card that is the page's title", async () => {
+      const file = join(dist, "404.html");
+      const html = await readFile(file, "utf8");
+      await writeFile(file, html.replaceAll(altOf("site"), "Page not found"));
+      expect(await audit()).toEqual([
+        `404.html: og:image:alt is the page's title ("Page not found"), not a description of the card`,
+        `404.html: twitter:image:alt is the page's title ("Page not found"), not a description of the card`,
+      ]);
+      expect(await faqHtml()).toContain(FAQ);
     });
   });
 

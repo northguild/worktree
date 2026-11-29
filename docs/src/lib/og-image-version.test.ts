@@ -38,7 +38,7 @@ describe("versionImageUrls", () => {
 
   it("fails on a URL that is not a PNG under /worktree/og/", () => {
     for (const url of [
-      "https://northguild.dev/worktree/og-image.jpg",
+      "https://northguild.dev/worktree/share.jpg",
       `${OG}a/b.jpg`,
       "https://northguild.dev/other/og/a/b.png",
     ]) {

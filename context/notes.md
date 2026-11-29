@@ -38,3 +38,13 @@ phase; `/feature-close` deletes this file.
 - Nothing tests that `versionOgImages()` stays first in `integrations`; moving it after `sitemap()` would go unnoticed.
 - `Head.astro` adds two module-level arrows (`isImageEntry`, `meta`), following the file's existing `namesThisUrl`.
 - `entry.id in cards` (Head.astro) would also match prototype keys; `Object.hasOwn` would be exact. No real id is affected.
+
+## Phase 5 — audit rules, and the old card removed
+
+- `og-image-version.test.ts:41` (Phase 4's file) changed its non-card example URL from `…/og-image.jpg` to `…/share.jpg` so the done-when grep is clean; the test means the same.
+- The audit's code was written before its tests; the caller's mutation spot checks (hash, locale) turned tests red.
+- `imageSize` keeps a JPEG branch that no longer affects any result (its only caller requires `image/png`).
+- The `<title>` fallback for the alt-vs-title rule is never tested failing (pin it on `/dox/`); the test "fails the 404 and /dox/ for a card that is the page's title" checks only the 404, and two lines in that group do nothing.
+- In `auditDox` the "header, controls and graphics" comment now sits above the `auditShare` call it does not describe.
+- `og:image:width` and `:height` share one rule and line, as before.
+- The card URL key pattern `[a-z0-9][a-z0-9/-]*` would reject a future page id with `_` or `.` through the URL-form rule.
