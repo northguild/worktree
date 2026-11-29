@@ -550,6 +550,23 @@ make quiet sounds tied to their flight (see [The leaves' sounds](#the-leaves-sou
   query, the absence of any `opacity: 0` rule on a header item, and which parts may fade (never the wordmark, GitHub or
   Discord, or the search dialog's buttons).
 
+## Share cards
+
+Each page's link preview is a 1200×630 PNG card, made by the build: the route `src/pages/og/[...route].ts` writes `dist/og/site.png`
+(the landing, the 404 and `/dox/`) and one `dist/og/<page>.png` per page, each drawing its text over a committed piece of art: a page card its page title, the site card "worktree" and the line "A git worktree for every branch." The
+build needs nothing from you; `pnpm docs:audit-dist` holds the cards and their tags.
+
+The art itself (the dark ground, the hero's branch graph and the panel behind the text, no words) is drawn by hand, not by the build:
+
+```bash
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON docs/scripts/build-og-art.mjs
+```
+
+Run it when the art should change: the hero's graph changes (`src/hero/targets.ts`, `geometry.ts`) or you want a different look. The colours are hard-coded in
+`COLORS` in the script, so after a theme token moves, edit `COLORS` first (the test's "the colours" case fails until you do). It writes `src/assets/og-art.png` and prints the text's contrast against the art; under 4.5:1, or over 307,200 bytes, it fails and writes nothing. **Commit the
+PNG with the change.** `scripts/build-og-art.test.mjs` (in `pnpm docs:test`) redraws the art and fails when the committed file differs,
+so a change to the graph without the redrawn PNG does not pass. The text is Michroma (`src/assets/og-fonts/`, SIL OFL, licence beside it).
+
 ## Scripts reference
 
 All commands are run from the repo root with `pnpm --filter docs run <command>`,
