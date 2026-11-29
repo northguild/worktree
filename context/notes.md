@@ -12,3 +12,14 @@ phase; `/feature-close` deletes this file.
 - The script's run line uses `--disable-warning=MODULE_TYPELESS_PACKAGE_JSON`; Phase 6's `docs/README.md` entry should use the same.
 - `build-og-art.mjs` declares `GRAPH_HEIGHT` but nothing reads it; `GRAPH_SCALE` repeats the expression.
 - The head-ring test's `x > 610` threshold is read off the rendered layout, not derived from `HEAD.at[0]`.
+
+## Phase 2 — card renderer and card set
+
+- The "never shortens a title with an ellipsis" test (`og-art.test.ts`) checks nothing: `layout.text` is always `card.title`. The rule is really pinned by the over-long-title throw.
+- Implemented but not asserted: the vertical bound y 203–427 (only indirectly, via contrast), that the size chosen is the largest that fits, and that only Michroma is used. Seam: `placeCard`'s `boxes`, `titleSize`, `titleLines`.
+- An unbreakable word longer than the box is split mid-word (no real title has one).
+- The plan's counts disagree: D1 says "30 finished cards"; D3 and Phase 4 give site + 28 page cards (29). The build follows D3.
+- `og-art.ts` has two module-level arrow helpers where `typescript/rules.md` asks for `function` declarations; the repo does the same elsewhere.
+- Test-side: `docsEntries` is duplicated in both test files; `JSON.parse(...) as string` in `og-cards.test.ts`; the page counts (30 files, 29 keys) need editing whenever a page is added.
+- Pre-existing, not this feature's: `llms-txt.ts:12`'s comment cites `commands/index` as an entry id; Astro's id is `commands`.
+- Fixed in-phase after Gate 2: both test fixtures built ids like `commands/index`; they now drop `/index` as Astro does.
