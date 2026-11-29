@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
 import { HEAD } from "../src/hero/geometry.ts";
+import { BOX } from "../src/lib/og-art.ts";
 import {
   COLORS,
   drawArt,
@@ -19,6 +20,7 @@ import {
   SAFE,
   SEED,
   seededRandom,
+  TEXT_BOX,
   WIDTH,
 } from "./build-og-art.mjs";
 import { resolveColor, themeProperties } from "./theme-contrast.mjs";
@@ -91,6 +93,15 @@ describe("the card art", () => {
       pixels(first.png),
     ]);
     expect(Buffer.compare(committed, drawn)).toBe(0);
+  });
+});
+
+describe("the renderer's text box", () => {
+  // The renderer (src/lib/og-art.ts) lays the text out in its own copy of TEXT_BOX. The contrast this
+  // script measures holds only inside TEXT_BOX, so a panel moved here without the renderer following
+  // would put the text over ground nobody measured.
+  it("is the box whose contrast the art was measured over", () => {
+    expect(BOX).toEqual(TEXT_BOX);
   });
 });
 

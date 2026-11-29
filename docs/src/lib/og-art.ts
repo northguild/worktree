@@ -19,8 +19,11 @@ import { getCanvasKit } from "./og-canvaskit";
 
 export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
-/** The region the art's contrast was measured over (`TEXT_BOX` in `scripts/build-og-art.mjs`). */
-const BOX = { x: 341, y: 203, w: 518, h: 224 };
+/**
+ * The region the art's contrast was measured over (`TEXT_BOX` in `scripts/build-og-art.mjs`), copied as
+ * numbers so the build does not load the art script; `build-og-art.test.mjs` fails when the two differ.
+ */
+export const BOX = { x: 341, y: 203, w: 518, h: 224 };
 
 /** `--gmt-ice`, the title, and `--gmt-ice-dim`, the site card's line (docs/src/styles/northguild/tokens.css). */
 const ICE: [number, number, number] = [207, 234, 242];
