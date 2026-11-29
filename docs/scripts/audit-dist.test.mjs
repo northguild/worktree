@@ -606,6 +606,14 @@ describe("auditDist", () => {
       expect(failures).toHaveLength(PATHS.length);
     });
 
+    it("reads the file behind an og:image URL that carries a ?v= query", async () => {
+      // A static file server ignores a URL's query, so `og-image.jpg?v=<hash>` is the file `og-image.jpg`.
+      await rewrite("faq", (html) =>
+        html.replaceAll(PREVIEW, `${PREVIEW}?v=0123456789ab`),
+      );
+      expect(await audit()).toEqual([]);
+    });
+
     it("fails a preview that is not 1200×630, saying what the file is", async () => {
       await write(dist, "og-image.jpg", jpeg(1440, 756));
       const failures = await audit();

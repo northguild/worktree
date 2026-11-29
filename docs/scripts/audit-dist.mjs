@@ -121,10 +121,12 @@ const BASE_PATH = new URL(ORIGIN).pathname;
  * Undefined for anything outside the site. The build is written without the base (stage:deploy adds it).
  */
 function builtFileOf(href, dist) {
-  const path = href.startsWith(ORIGIN)
-    ? href.slice(ORIGIN.length)
-    : href.startsWith(BASE_PATH)
-      ? href.slice(BASE_PATH.length)
+  // A static file server ignores a URL's query and fragment, so the file is the path alone.
+  const bare = href.split(/[?#]/)[0];
+  const path = bare.startsWith(ORIGIN)
+    ? bare.slice(ORIGIN.length)
+    : bare.startsWith(BASE_PATH)
+      ? bare.slice(BASE_PATH.length)
       : undefined;
   return path === undefined || path === "" ? undefined : join(dist, path);
 }

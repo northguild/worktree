@@ -8,10 +8,15 @@
  * It also points every page but the 404 at its llms.txt with `rel="describedby"` (D8); the URL is the one llms-txt.ts
  * renders to, not a third copy of it.
  *
- * The share preview (`og:image`, `twitter:image` and their alt text) and the icon links are site-wide, so they are
- * `starlight({ head })` entries in astro.config.mjs rather than anything here (plan §9 Q3).
+ * The share preview is per page (plan #286 D6): this drops Starlight's `og:locale` (`en`) and any other image entry and
+ * writes the page's own card (`og-cards.ts` decides which; the landing, the 404 and `/dox/` share `site`) with its type,
+ * size, alt text and `og:locale` `en_US`. The `?v=` hash is appended after the build by `og-image-version.ts`. The icon
+ * links stay site-wide `starlight({ head })` entries in astro.config.mjs (plan #240 §9 Q3).
  */
+import { getCollection } from "astro:content";
 import { LLMS_TXT_URL } from "../lib/llms-txt";
+import { ogCards, ogImageAlt } from "../lib/og-cards";
+import { OG_URL_PREFIX } from "../lib/og-image-version";
 import { cliVersion } from "../lib/site-meta";
 import { buildStructuredData, headTitle } from "../lib/structured-data";
 
@@ -25,13 +30,44 @@ const namesThisUrl = ({ tag, attrs }: (typeof head)[number]) =>
   (tag === "link" && attrs?.rel === "canonical") ||
   (tag === "meta" && attrs?.property === "og:url");
 
-const tags = head
-  .filter((tag) => !(isNotFound && namesThisUrl(tag)))
-  .map((tag) =>
-    tag.tag === "title"
-      ? { ...tag, content: headTitle(entry.data.title, siteTitle, "·") }
-      : tag,
-  );
+// The card: the page's own when og-cards.ts has one, else the site card (the landing, the 404, and /dox/, which is not
+// in the collection).
+const cards = ogCards(await getCollection("docs"));
+const cardKey = entry.id in cards ? entry.id : "site";
+const imageUrl = `${OG_URL_PREFIX}${cardKey}.png`;
+const imageAlt = ogImageAlt(cards[cardKey]);
+
+const isImageEntry = ({ tag, attrs }: (typeof head)[number]) =>
+  tag === "meta" &&
+  (String(attrs?.property).startsWith("og:image") ||
+    String(attrs?.name).startsWith("twitter:image") ||
+    attrs?.property === "og:locale");
+const meta = (key: "property" | "name", value: string, content: string) => ({
+  tag: "meta" as const,
+  attrs: { [key]: value, content },
+  content: undefined,
+});
+const shareTags = [
+  meta("property", "og:image", imageUrl),
+  meta("property", "og:image:type", "image/png"),
+  meta("property", "og:image:width", "1200"),
+  meta("property", "og:image:height", "630"),
+  meta("property", "og:image:alt", imageAlt),
+  meta("name", "twitter:image", imageUrl),
+  meta("name", "twitter:image:alt", imageAlt),
+  meta("property", "og:locale", "en_US"),
+];
+
+const tags = [
+  ...head
+    .filter((tag) => !isImageEntry(tag))
+    .filter((tag) => !(isNotFound && namesThisUrl(tag))),
+  ...shareTags,
+].map((tag) =>
+  tag.tag === "title"
+    ? { ...tag, content: headTitle(entry.data.title, siteTitle, "·") }
+    : tag,
+);
 
 // Path relative to the site root: "" for the landing, "getting-started" or "commands/branch" for a nested page.
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");

@@ -4,11 +4,8 @@ import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
+import { versionOgImages } from "./src/lib/og-image-version.ts";
 import { sitemapLastmod } from "./src/lib/sitemap-lastmod.ts";
-
-// What the share preview shows, for readers who cannot see it (og:image:alt, twitter:image:alt).
-const PREVIEW_ALT =
-  "The worktree docs landing: “A git worktree for every branch” beside a git graph drawn in green leaves.";
 
 // `astro build` writes here; the sitemap reads each page's footer date back from it (D1).
 const DIST = fileURLToPath(new URL("./dist/", import.meta.url));
@@ -21,6 +18,8 @@ export default defineConfig({
   trailingSlash: "always",
   build: { format: "directory" },
   integrations: [
+    // Before starlight(): hooks run in list order, so everything after reads the pages with the `?v=` hashes (plan #286 D5).
+    versionOgImages(),
     starlight({
       title: "@northguild/worktree",
       // The delimiter in `<title>`: `<page> · @northguild/worktree`, the middle dot GMT's pages use (`Core Rules · GMT`; the
@@ -147,23 +146,6 @@ export default defineConfig({
             href: "/worktree/apple-touch-icon.png",
           },
         },
-        // The share preview (plan §9 Q3; the user, 2026-11-04: the landing with one of the hero's shapes): the landing in
-        // the dark theme with the hero formed as the git graph. A screenshot of `astro preview` at 1440×756 (DPR 2), the CLI
-        // version hidden so it does not age with a release, scaled to 1200×630. Retake it when the landing changes.
-        ...[
-          ["og:image", "https://northguild.dev/worktree/og-image.jpg"],
-          ["og:image:type", "image/jpeg"],
-          ["og:image:width", "1200"],
-          ["og:image:height", "630"],
-          ["og:image:alt", PREVIEW_ALT],
-        ].map(([property, content]) => ({
-          tag: "meta",
-          attrs: { property, content },
-        })),
-        ...[
-          ["twitter:image", "https://northguild.dev/worktree/og-image.jpg"],
-          ["twitter:image:alt", PREVIEW_ALT],
-        ].map(([name, content]) => ({ tag: "meta", attrs: { name, content } })),
       ],
       // Frame colours come from the --sl-* variables (the default), so the code blocks follow the theme picker.
       expressiveCode: {

@@ -30,3 +30,11 @@ phase; `/feature-close` deletes this file.
 - The props type `Awaited<ReturnType<typeof getStaticPaths>>[number]["props"]` could be Astro's `InferGetStaticPropsType<typeof getStaticPaths>`.
 - `getStaticPaths` and `GET` are exported arrows (as `llms.txt.ts` does) where `typescript/rules.md` asks for `function` declarations.
 - Nothing pins the route's key-to-file mapping until Phase 5's audit rules (card file exists, PNG, 1200×630, ≤ 307,200 bytes); hold Phase 5 to it.
+
+## Phase 4 — per-page tags and the versioning integration
+
+- Deviation: Phase 4 changed `audit-dist.mjs`'s `builtFileOf` (a Phase 5 file) to drop a URL's query and fragment, because the `?v=` query made all 29 pages fail "is not a file in the build". One test pins it. Side effect, correct: an icon href with a query now resolves too.
+- Head's per-page values (`og:locale` `en_US`, a page's own card vs `site`, the index/404/dox fallback) have no rule yet; §4's Audit paragraph is Phase 5's and should pin them.
+- Nothing tests that `versionOgImages()` stays first in `integrations`; moving it after `sitemap()` would go unnoticed.
+- `Head.astro` adds two module-level arrows (`isImageEntry`, `meta`), following the file's existing `namesThisUrl`.
+- `entry.id in cards` (Head.astro) would also match prototype keys; `Object.hasOwn` would be exact. No real id is affected.
