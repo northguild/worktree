@@ -199,7 +199,8 @@ test that genuinely has to be skipped is a conversation, not an edit to this pat
 - **`node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON docs/scripts/build-og-art.mjs`** — generation, not verification. It *writes*
   the committed `docs/src/assets/og-art.png` (the share cards' art), exits 1 without writing when the text's contrast is under 4.5:1 or
   the PNG is over 307,200 bytes, and is run by hand when the art should change, never by the build. Commit the PNG with the change;
-  `build-og-art.test.mjs` in `pnpm docs:test` fails when the committed file differs from what the script draws now.
+  `build-og-art.test.mjs` in `pnpm docs:test` fails when the committed file's pixels differ from what the script draws now
+  (pixels, not bytes: the PNG's deflate differs by CPU, so a file drawn on macOS is a byte longer on CI's Linux).
 - **`pnpm changeset:add`** — not a gate: interactive (it prompts for a bump level and a description) and it
   writes a `.changeset/*.md` file. Run it when a change owes a release note, per [`release.md`](release.md).
 - **`pnpm changeset:status`** — not a gate: it compares against `origin/main`, so it needs that ref and a

@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
 import { HEAD } from "../src/hero/geometry.ts";
 import {
@@ -81,8 +82,15 @@ describe("the card art", () => {
     expect(atHead.length).toBeGreaterThan(100);
   });
 
-  it("is the file the script commits", () => {
-    expect(Buffer.compare(readFileSync(OUT), first.png)).toBe(0);
+  it("is the picture the script commits", async () => {
+    // Pixels, not bytes: sharp's zlib-ng deflates differently by CPU, so the same picture is 24,604
+    // bytes on darwin-arm64 and 24,603 on linux-x64 (CI). Decoded, the two are identical.
+    const pixels = (png) => sharp(png).removeAlpha().raw().toBuffer();
+    const [committed, drawn] = await Promise.all([
+      pixels(readFileSync(OUT)),
+      pixels(first.png),
+    ]);
+    expect(Buffer.compare(committed, drawn)).toBe(0);
   });
 });
 

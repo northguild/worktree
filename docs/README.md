@@ -564,7 +564,7 @@ node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON docs/scripts/build-og-art.mj
 
 Run it when the art should change: the hero's graph changes (`src/hero/targets.ts`, `geometry.ts`) or you want a different look. The colours are hard-coded in
 `COLORS` in the script, so after a theme token moves, edit `COLORS` first (the test's "the colours" case fails until you do). It writes `src/assets/og-art.png` and prints the text's contrast against the art; under 4.5:1, or over 307,200 bytes, it fails and writes nothing. **Commit the
-PNG with the change.** `scripts/build-og-art.test.mjs` (in `pnpm docs:test`) redraws the art and fails when the committed file differs,
+PNG with the change.** `scripts/build-og-art.test.mjs` (in `pnpm docs:test`) redraws the art and fails when the committed file's pixels differ (pixels, not bytes: the PNG's deflate differs by CPU),
 so a change to the graph without the redrawn PNG does not pass. The text is Michroma (`src/assets/og-fonts/`, SIL OFL, licence beside it).
 
 ## Scripts reference

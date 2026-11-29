@@ -7,7 +7,8 @@
 //   the graph and the panel stay inside that square with a margin. Nothing here is read outside it.
 // - WhatsApp loads no preview image over 300 KB, so the art is a palette PNG under 307,200 bytes.
 // - The graph is the hero's own: buildTargets (docs/src/hero/targets.ts) with a seeded random
-//   source, so the same bytes come out on every run.
+//   source, so the same picture comes out on every run (the same bytes, on one machine: the PNG's
+//   deflate differs by CPU, so build-og-art.test.mjs compares the committed file's pixels).
 // - Colours are the theme's tokens (docs/src/styles/northguild/tokens.css) as RGB triples, because
 //   a canvas takes numbers and not CSS variables. build-og-art.test.mjs checks they still match.
 //
@@ -61,8 +62,8 @@ export const TEXT_COLORS = { ice: COLORS.ice, iceDim: COLORS.iceDim };
 
 /** The hero's graph: how many particles, drawn into a box this tall. */
 const PARTICLES = 3600;
-export const GRAPH_SCALE = (HEIGHT - 2 * 36) / 470;
 const GRAPH_HEIGHT = HEIGHT - 2 * 36;
+export const GRAPH_SCALE = GRAPH_HEIGHT / 470;
 export const SEED = 20261129;
 
 /**
