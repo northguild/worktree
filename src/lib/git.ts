@@ -667,10 +667,16 @@ async function countAhead(
 // both changed and look like no change at all. Merged the other way round the
 // branch's side is the one kept, so the result differs and the answer is no.
 //
-// Patch equivalence stays as the fallback, for the git that predates
-// `merge-tree --write-tree` (2.38) and for a merge that conflicts — which is
-// what a squash carrying its own conflict fix leaves, and what the base
-// reworking the squashed lines afterwards leaves too: `commit-tree`
+// A clean merge that does not come back with the base's tree is a confident
+// no, and nothing below is asked: the merge has found content the base lacks.
+// A branch squash-merged and then reverted on the base is the case that makes
+// this matter — the merge would bring the change back, while `git cherry`
+// still finds the squash commit's patch and would answer yes.
+//
+// Patch equivalence stays as the fallback only where the merge gave no answer:
+// the git that predates `merge-tree --write-tree` (2.38) and a merge that
+// conflicts — which is what a squash carrying its own conflict fix leaves, and
+// what the base reworking the squashed lines afterwards leaves too: `commit-tree`
 // builds a throwaway commit carrying the branch's *cumulative* diff — its own
 // tree, parented on the merge base — and `git cherry` marks that commit `-` when
 // an equivalent patch exists in the base. It is the weaker question, because a
@@ -684,14 +690,17 @@ async function countAhead(
 // resolve, an unconfigured committer identity, and the timeout below.
 const MERGED_PROBE_TIMEOUT_MS = 10_000;
 
-// Merging the branch into the base, and the base into the branch, both come
-// back with the base's own tree. Never throws: a conflict exits 1, an old git
-// does not know `--write-tree`, and neither is an answer of "merged".
-async function mergeResultIsBase(
+// Whether merging the branch into the base, and the base into the branch, both
+// come back with the base's own tree. `unknown` is a merge that gave no answer
+// — a conflict exits 1, an old git does not know `--write-tree` — and is the
+// only outcome the patch comparison is asked to settle. Never throws.
+type MergeResult = "merged" | "differs" | "unknown";
+
+async function compareMergeResult(
   at: { cwd?: string },
   base: string,
   rev: string,
-): Promise<boolean> {
+): Promise<MergeResult> {
   // A clean merge prints the tree alone; a conflicted one exits non-zero and
   // rejects. The first line is taken all the same, so a format that adds lines
   // after the tree cannot turn into a mismatch that reads as anything else.
@@ -707,15 +716,19 @@ async function mergeResultIsBase(
   try {
     const forward = await mergedTree(base, rev);
     if (!forward) {
-      return false;
+      return "unknown";
     }
     const baseTree = await run("git", ["rev-parse", `${base}^{tree}`], at);
     if (forward !== baseTree) {
-      return false;
+      return "differs";
     }
-    return (await mergedTree(rev, base)) === baseTree;
+    const reverse = await mergedTree(rev, base);
+    if (!reverse) {
+      return "unknown";
+    }
+    return reverse === baseTree ? "merged" : "differs";
   } catch {
-    return false;
+    return "unknown";
   }
 }
 
@@ -724,8 +737,12 @@ async function findMergedBase(
   base: string,
 ): Promise<string | undefined> {
   const at = probe.cwd === undefined ? {} : { cwd: probe.cwd };
-  if (await mergeResultIsBase(at, base, probe.rev)) {
+  const merge = await compareMergeResult(at, base, probe.rev);
+  if (merge === "merged") {
     return base;
+  }
+  if (merge === "differs") {
+    return undefined;
   }
   try {
     const mergeBase = await run("git", ["merge-base", base, probe.rev], at);

@@ -52,7 +52,9 @@ Where that merge conflicts, or the git is older than 2.38 and cannot do it, `cle
 back to comparing the branch's diff against the base's commits. That is the weaker test: a
 change to the lines around the branch's own defeats it, and so does a squash that carried a
 conflict fix the branch itself does not have. Either way it fails towards keeping the worktree,
-which is then named under one of the headings below. Where the change
+which is then named under one of the headings below. A merge that goes through cleanly and
+does change the base is a no on its own, and the weaker test is not asked: a branch that was
+squash-merged and then reverted on the base would bring its change back, and is kept. Where the change
 is already applied, the worktree is stale and says which base it landed in. Where it is not — including a
 branch that was merged and has picked up a commit since — the commits are real work and hold
 it back exactly as before.
@@ -111,9 +113,8 @@ existed such a worktree was passed over without a word, and the run looked the s
 nothing to clean up.
 
 **Those five headings are the whole of what `cleanup` reports.** A worktree tracking a live
-remote branch is active work, so it is neither removed nor listed — it simply does not come up,
-and neither does a worktree tracking a live remote branch whose Linear issue is not canceled.
-A branch whose issue is canceled is the exception: with unmerged commits it is listed under the
+remote branch is active work, so it is neither removed nor listed — it simply does not come up.
+A branch whose Linear issue is canceled is the exception: with unmerged commits it is listed under the
 fourth heading, whether it tracks a live remote, has no remote, or lost its remote. Use
 [`list`](/worktree/commands/list/) to see every worktree and what each one is carrying;
 `cleanup` only ever discusses the ones it would sweep and the ones it stopped short of.

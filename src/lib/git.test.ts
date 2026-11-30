@@ -133,7 +133,8 @@ vi.mock("./removal-progress.js", async (importOriginal) => ({
 // The first question is whether merging the branch into the base changes
 // anything (#382): `merge-tree --write-tree`, both ways round, compared with the
 // base's own tree. The reverse merge is asked only once the forward one matched.
-// Only when that does not say "merged" is the patch-equivalence probe asked.
+// A clean merge that differs is a no on its own; only a merge that gave no
+// answer — a conflict, or a git too old for the flag — asks the patch probe.
 const MERGE_BASE_SHA = "a1b2c3d4";
 const PROBE_COMMIT_SHA = "e5f6a7b8";
 const BASE_TREE_SHA = "b4a3e2d1";
@@ -153,25 +154,14 @@ function mergedProbeCommands(
         ...tree,
         `git merge-tree --write-tree HEAD ${base} (cwd: ${worktreePath})`,
       ]
-    : [
-        ...tree,
-        `git merge-base ${base} HEAD (cwd: ${worktreePath})`,
-        `git commit-tree HEAD^{tree} -p ${MERGE_BASE_SHA} -m "merged probe" (cwd: ${worktreePath})`,
-        `git cherry ${base} ${PROBE_COMMIT_SHA} (cwd: ${worktreePath})`,
-      ];
+    : tree;
 }
 
-// `merged` is answered by the merge-tree check alone. Otherwise the merge result
-// differs from the base, and the fallback runs: `git cherry` answers one line
-// per commit on the head side, and the probe puts exactly one there — `-` when
-// the base already holds an equivalent patch, `+` when it does not. `cherry`
-// is the answer for the squash that included a conflict fix or a git too old
-// for `merge-tree --write-tree`, so it is reachable on its own here.
-function mockMergedProbe(
-  merged: boolean,
-  { viaCherry = false }: { viaCherry?: boolean } = {},
-) {
-  if (merged && !viaCherry) {
+// `merged` is the merge coming back with the base's tree both ways round; not
+// merged is the forward merge coming back with a different one, which is a
+// confident no and asks nothing further (#383 review).
+function mockMergedProbe(merged: boolean) {
+  if (merged) {
     mockRun
       .mockResolvedValueOnce(BASE_TREE_SHA)
       .mockResolvedValueOnce(BASE_TREE_SHA)
@@ -180,10 +170,7 @@ function mockMergedProbe(
   }
   mockRun
     .mockResolvedValueOnce(OTHER_TREE_SHA)
-    .mockResolvedValueOnce(BASE_TREE_SHA)
-    .mockResolvedValueOnce(MERGE_BASE_SHA)
-    .mockResolvedValueOnce(PROBE_COMMIT_SHA)
-    .mockResolvedValueOnce(`${merged ? "-" : "+"} ${PROBE_COMMIT_SHA}`);
+    .mockResolvedValueOnce(BASE_TREE_SHA);
 }
 
 describe("git branch parsing", () => {
@@ -1568,17 +1555,11 @@ describe("gitGetWorktreeList with a prunable record", () => {
       "git rev-list --count origin/main..refs/heads/broken",
       "git merge-tree --write-tree origin/main refs/heads/broken",
       "git rev-parse origin/main^{tree}",
-      "git merge-base origin/main refs/heads/broken",
-      `git commit-tree refs/heads/broken^{tree} -p ${MERGE_BASE_SHA} -m "merged probe"`,
-      `git cherry origin/main ${PROBE_COMMIT_SHA}`,
     );
     mockRun
       .mockResolvedValueOnce("2")
       .mockResolvedValueOnce(OTHER_TREE_SHA)
-      .mockResolvedValueOnce(BASE_TREE_SHA)
-      .mockResolvedValueOnce(MERGE_BASE_SHA)
-      .mockResolvedValueOnce(PROBE_COMMIT_SHA)
-      .mockResolvedValueOnce(`+ ${PROBE_COMMIT_SHA}`);
+      .mockResolvedValueOnce(BASE_TREE_SHA);
 
     const [worktree] = await gitGetWorktreeList();
 
@@ -1910,11 +1891,9 @@ describe("gitGetWorktreeList ahead counting", () => {
     expect(worktree.safeToRemove).toBe(true);
   });
 
-  // The #382 review: a merge driver that keeps one side (`merge=ours`) makes
-  // the forward merge drop the branch's change and come back with the base's
-  // tree. Merged the other way the branch's side is kept, so the reverse does
-  // not match, and the patch comparison decides — here, not merged.
-  it("does not take a one-sided merge for merged", async () => {
+  // A forward merge that matched and a reverse one that could not be taken is
+  // a merge that gave no answer, so the patch comparison is asked.
+  it("falls back to patch equivalence when only the reverse merge fails", async () => {
     expectPreamble();
     expectCommands(
       "git symbolic-ref --short refs/remotes/origin/HEAD",
@@ -1933,7 +1912,7 @@ describe("gitGetWorktreeList ahead counting", () => {
       .mockResolvedValueOnce("1")
       .mockResolvedValueOnce(BASE_TREE_SHA)
       .mockResolvedValueOnce(BASE_TREE_SHA)
-      .mockResolvedValueOnce(OTHER_TREE_SHA)
+      .mockRejectedValueOnce(new Error("conflict"))
       .mockResolvedValueOnce(MERGE_BASE_SHA)
       .mockResolvedValueOnce(PROBE_COMMIT_SHA)
       .mockResolvedValueOnce(`+ ${PROBE_COMMIT_SHA}`)
@@ -1945,9 +1924,41 @@ describe("gitGetWorktreeList ahead counting", () => {
     expect(worktree.safeToRemove).toBe(false);
   });
 
-  // The merge result differs from the base, but the patch comparison still
-  // finds the change: its `-` is a confident yes on its own.
-  it("takes the patch comparison's yes when the merge result differs", async () => {
+  // The #382 review: a merge driver that keeps one side (`merge=ours`) makes
+  // the forward merge drop the branch's change and come back with the base's
+  // tree. Merged the other way the branch's side is kept, so the reverse does
+  // not match, and that is a no without asking the patch comparison.
+  it("does not take a one-sided merge for merged", async () => {
+    expectPreamble();
+    expectCommands(
+      "git symbolic-ref --short refs/remotes/origin/HEAD",
+      `git rev-list --count origin/main..HEAD (cwd: ${onePath})`,
+      `git merge-tree --write-tree origin/main HEAD (cwd: ${onePath})`,
+      `git rev-parse origin/main^{tree} (cwd: ${onePath})`,
+      `git merge-tree --write-tree HEAD origin/main (cwd: ${onePath})`,
+      `git status -s (cwd: ${onePath})`,
+    );
+    mockRunPreamble("feature/one ");
+    mockRun
+      .mockResolvedValueOnce("origin/main")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(BASE_TREE_SHA)
+      .mockResolvedValueOnce(BASE_TREE_SHA)
+      .mockResolvedValueOnce(OTHER_TREE_SHA)
+      .mockResolvedValueOnce("");
+
+    const [worktree] = await gitGetWorktreeList();
+
+    expect(worktree.mergedInto).toBeUndefined();
+    expect(worktree.safeToRemove).toBe(false);
+  });
+
+  // The #383 review: a branch squash-merged and then reverted on the base. The
+  // merge is clean and would bring the change back, so it differs from the
+  // base's tree, while `git cherry` would still find the squash commit's patch
+  // and say `-`. A clean merge that differs is the stronger answer, and the
+  // patch comparison is not asked to overrule it.
+  it("does not let the patch comparison overrule a merge that changes the base", async () => {
     expectPreamble();
     expectCommands(
       "git symbolic-ref --short refs/remotes/origin/HEAD",
@@ -1957,13 +1968,16 @@ describe("gitGetWorktreeList ahead counting", () => {
     );
     mockRunPreamble("feature/one ");
     mockRun.mockResolvedValueOnce("origin/main").mockResolvedValueOnce("2");
-    mockMergedProbe(true, { viaCherry: true });
+    mockMergedProbe(false);
     mockRun.mockResolvedValueOnce("");
 
     const [worktree] = await gitGetWorktreeList();
 
-    expect(worktree.mergedInto).toBe("origin/main");
-    expect(worktree.safeToRemove).toBe(true);
+    expect(worktree.mergedInto).toBeUndefined();
+    expect(worktree.safeToRemove).toBe(false);
+    expect(
+      mockRun.mock.calls.filter((call) => call[1]?.[0] === "cherry"),
+    ).toHaveLength(0);
   });
 
   // Fails closed like every other unknown in this file: a probe that cannot
