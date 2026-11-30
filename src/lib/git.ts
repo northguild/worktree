@@ -679,26 +679,101 @@ async function countAhead(
 // repository that squash-merges everything gets a `cleanup` that never finds
 // anything. See GitHub issue #63 §5 R2, which named this risk before it landed.
 //
-// So the question asked here is patch equivalence instead: `commit-tree` builds
-// a throwaway commit carrying the branch's *cumulative* diff — its own tree,
-// parented on the merge base — and `git cherry` marks that commit `-` when an
-// equivalent patch already exists in the base. A squash merge is exactly one
-// such patch, which is why this survives one where the count does not. A branch
-// that has picked up even one commit since it was merged has a different
-// cumulative diff and comes back `+`, so the #63 guard is untouched by this:
+// So the question asked here is whether merging the branch into the base would
+// change anything. `merge-tree --write-tree` performs that merge in memory, and
+// when the tree it comes back with is the base's own tree, everything the
+// branch carries is already in the base, however much the base moved on lines
+// near it since. A squash merge is exactly that case, and so is a rebase. A
+// branch that has picked up even one commit since it was merged brings a change
+// the base lacks, so the merge result differs and the #63 guard is untouched:
 // what it protects is a branch carrying work nobody else has, and this only
-// ever speaks for work everybody has.
+// ever speaks for work everybody has. See GitHub issue #382, which found the
+// patch-equivalence answer below failing on exactly this.
+//
+// The merge is asked in both directions, and both have to come back with the
+// base's tree. One direction is not enough where a repository configures a
+// merge driver that keeps one side, such as `merge=ours` in `.gitattributes`:
+// merging the branch into the base would then drop the branch's side of a file
+// both changed and look like no change at all. Merged the other way round the
+// branch's side is the one kept, so the result differs and the answer is no.
+//
+// A clean merge that does not come back with the base's tree is a confident
+// no, and nothing below is asked: the merge has found content the base lacks.
+// A branch squash-merged and then reverted on the base is the case that makes
+// this matter — the merge would bring the change back, while `git cherry`
+// still finds the squash commit's patch and would answer yes.
+//
+// Patch equivalence stays as the fallback only where the merge gave no answer:
+// the git that predates `merge-tree --write-tree` (2.38) and a merge that
+// conflicts — which is what a squash carrying its own conflict fix leaves, and
+// what the base reworking the squashed lines afterwards leaves too: `commit-tree`
+// builds a throwaway commit carrying the branch's *cumulative* diff — its own
+// tree, parented on the merge base — and `git cherry` marks that commit `-` when
+// an equivalent patch exists in the base. It is the weaker question, because a
+// patch-id includes the unchanged context lines around each change, so another
+// pull request touching a line next to the branch's diff makes it answer `+`
+// for a branch that is fully merged. It can only fail in that direction, which
+// is why it is kept rather than dropped: a `-` is still a confident yes.
 //
 // Every exit that is not a confident "yes" is undefined, and undefined is not
 // safe. That covers unrelated histories (no merge base), a base that will not
 // resolve, an unconfigured committer identity, and the timeout below.
 const MERGED_PROBE_TIMEOUT_MS = 10_000;
 
+// Whether merging the branch into the base, and the base into the branch, both
+// come back with the base's own tree. `unknown` is a merge that gave no answer
+// — a conflict exits 1, an old git does not know `--write-tree` — and is the
+// only outcome the patch comparison is asked to settle. Never throws.
+type MergeResult = "merged" | "differs" | "unknown";
+
+async function compareMergeResult(
+  at: { cwd?: string },
+  base: string,
+  rev: string,
+): Promise<MergeResult> {
+  // A clean merge prints the tree alone; a conflicted one exits non-zero and
+  // rejects. The first line is taken all the same, so a format that adds lines
+  // after the tree cannot turn into a mismatch that reads as anything else.
+  const mergedTree = async (ours: string, theirs: string) =>
+    (
+      await run("git", ["merge-tree", "--write-tree", ours, theirs], {
+        ...at,
+        timeout: MERGED_PROBE_TIMEOUT_MS,
+      })
+    )
+      .split("\n")[0]
+      ?.trim();
+  try {
+    const forward = await mergedTree(base, rev);
+    if (!forward) {
+      return "unknown";
+    }
+    const baseTree = await run("git", ["rev-parse", `${base}^{tree}`], at);
+    if (forward !== baseTree) {
+      return "differs";
+    }
+    const reverse = await mergedTree(rev, base);
+    if (!reverse) {
+      return "unknown";
+    }
+    return reverse === baseTree ? "merged" : "differs";
+  } catch {
+    return "unknown";
+  }
+}
+
 async function findMergedBase(
   probe: CommitProbe,
   base: string,
 ): Promise<string | undefined> {
   const at = probe.cwd === undefined ? {} : { cwd: probe.cwd };
+  const merge = await compareMergeResult(at, base, probe.rev);
+  if (merge === "merged") {
+    return base;
+  }
+  if (merge === "differs") {
+    return undefined;
+  }
   try {
     const mergeBase = await run("git", ["merge-base", base, probe.rev], at);
     // The probe commit is a real object in the repository — one per worktree
@@ -718,12 +793,12 @@ async function findMergedBase(
       ],
       at,
     );
-    // The only unbounded call in the gather: `cherry` computes a patch-id for
-    // every commit the base has gained since the merge base, so a worktree
-    // branched long ago from a busy default branch can make it expensive. It
-    // runs at most once per worktree and only where the answer can change a
-    // verdict, and the timeout bounds the pathological case to a held-back
-    // worktree rather than a `list` that appears to hang.
+    // `cherry` computes a patch-id for every commit the base has gained since
+    // the merge base, so a worktree branched long ago from a busy default
+    // branch can make it expensive. It runs at most once per worktree and only
+    // where the answer can change a verdict, and the timeout bounds the
+    // pathological case to a held-back worktree rather than a `list` that
+    // appears to hang.
     const cherry = await run("git", ["cherry", base, probeCommit], {
       ...at,
       timeout: MERGED_PROBE_TIMEOUT_MS,

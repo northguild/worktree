@@ -1244,6 +1244,83 @@ describe("cleanup command", () => {
       );
     });
 
+    // #382. A branch with no live remote, ahead of its base with nothing found
+    // there, reached none of the headings and was passed over in silence: the
+    // run looked like one with nothing to clean up.
+    describe("a branch whose commits were not found in the base", () => {
+      const unmerged = withVerdict({
+        branchName: "feature/unmerged",
+        remote: "origin/feature/unmerged",
+        remoteExists: false,
+        ahead: 9,
+        mergedInto: undefined,
+      });
+
+      it("names it, and the base it was counted against", async () => {
+        vi.spyOn(git, "gitGetWorktreeList").mockResolvedValue([unmerged]);
+        vi.spyOn(git, "gitGetComparisonBase").mockResolvedValue("origin/main");
+        const logSpy = vi.spyOn(cleanup, "log").mockImplementation(() => {});
+
+        (cleanup as any).parse = vi.fn().mockResolvedValue({
+          flags: { force: false },
+        });
+
+        await cleanup.run();
+
+        expect(spinnerMocks.succeed).not.toHaveBeenCalledWith(
+          "No stale worktree branches found.",
+        );
+        expect(logSpy).toHaveBeenCalledWith(
+          "Skipped 1 worktree branch with unpushed commits not found in origin/main:",
+        );
+        expect(logSpy).toHaveBeenCalledWith(
+          "- feature/unmerged (Remote removed, Ahead: 9)",
+        );
+      });
+
+      // #368's record: its `.git` is gone but its branch was counted from the
+      // repository, so it is held back for the same reason and named the same way.
+      it("names a record whose directory lost its .git", async () => {
+        vi.spyOn(git, "gitGetWorktreeList").mockResolvedValue([
+          { ...unmerged, pathExists: false, prunable: true },
+        ]);
+        vi.spyOn(git, "gitGetComparisonBase").mockResolvedValue("origin/main");
+        const logSpy = vi.spyOn(cleanup, "log").mockImplementation(() => {});
+
+        (cleanup as any).parse = vi.fn().mockResolvedValue({
+          flags: { force: false },
+        });
+
+        await cleanup.run();
+
+        expect(logSpy).toHaveBeenCalledWith(
+          "Skipped 1 worktree branch with unpushed commits not found in origin/main:",
+        );
+      });
+
+      it("leaves a branch on a live remote unmentioned", async () => {
+        vi.spyOn(git, "gitGetWorktreeList").mockResolvedValue([
+          withVerdict({
+            branchName: "feature/active",
+            remote: "origin/feature/active",
+            remoteExists: true,
+            ahead: 2,
+          }),
+        ]);
+        const logSpy = vi.spyOn(cleanup, "log").mockImplementation(() => {});
+
+        (cleanup as any).parse = vi.fn().mockResolvedValue({
+          flags: { force: false },
+        });
+
+        await cleanup.run();
+
+        expect(logSpy).not.toHaveBeenCalledWith(
+          expect.stringContaining("not found in"),
+        );
+      });
+    });
+
     // The regression Phase 3 introduced: this worktree used to be named under
     // the uncommitted-changes heading and then appeared nowhere at all.
     it("names a worktree that is both dirty and uncountable", async () => {
@@ -1458,6 +1535,24 @@ describe("cleanup command", () => {
       expect(lines[at + 1]).toBe(
         "- feature/eng-124 (Ahead: 2, Linear ENG-124: canceled)",
       );
+      expect(headings(lines)).toHaveLength(1);
+      expect(removed).toEqual([]);
+    });
+
+    // #382: with no live remote and commits not found in the base, a canceled
+    // worktree also answers the unmerged heading's predicate. It is named once,
+    // under this heading, which outranks that one.
+    it("names a canceled worktree with no live remote under this heading only", async () => {
+      vi.spyOn(git, "gitGetComparisonBase").mockResolvedValue("origin/main");
+      const wt = canceled(
+        "feature/eng-126",
+        "ENG-126",
+        { remoteExists: false, ahead: 2 },
+        undefined,
+      );
+      const { lines, removed } = await run([wt]);
+
+      expect(lines).toContain(heading(1));
       expect(headings(lines)).toHaveLength(1);
       expect(removed).toEqual([]);
     });
