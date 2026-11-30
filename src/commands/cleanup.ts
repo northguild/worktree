@@ -2,6 +2,7 @@ import { Flags } from "@oclif/core";
 import { BaseCommand } from "../lib/base-command.js";
 import chalk from "../lib/color.js";
 import {
+  gitGetComparisonBase,
   gitGetWorktreeList,
   gitRemoveWorktreesWithProgress,
   hasLiveAgent,
@@ -75,6 +76,23 @@ function isCanceledButUnconfirmed(wt: WorktreeListEntry): boolean {
     wt.safeToRemove !== true &&
     !!wt.pathExists &&
     wt.issue?.state === "canceled"
+  );
+}
+
+// #382: whatever the sets above did not claim, where the reason is that the
+// branch carries commits the base does not have and nothing else keeps it. Its
+// remote is gone or was never set, so `isSafeToRemove` reached the count and the
+// count was a real, non-zero one with no merge found. Before this such a
+// worktree reached none of the other headings and was passed over without a word
+// — a run indistinguishable from one with nothing to clean up, which is the
+// silence F-059 exists to break. A worktree whose remote is still live is simply
+// active work and stays unmentioned, as it always was. `pathExists` is not
+// asked: a directory that is gone is already safe, and a record whose `.git` is
+// missing (#368) is counted from the repository and belongs here like any other.
+// The caller excludes the other sets, so a worktree is under one heading.
+function isHeldBackAsUnmerged(wt: WorktreeListEntry): boolean {
+  return (
+    wt.safeToRemove !== true && !wt.remoteExists && !!wt.ahead && !wt.mergedInto
   );
 }
 
@@ -196,6 +214,22 @@ export default class Cleanup extends BaseCommand {
     });
   }
 
+  // Held back because it carries commits the base does not have. The base is
+  // named, because that is the fact a reader can go and check — it is the one
+  // `ahead` was counted against for a branch with no live remote. Agents on, like
+  // the headings above, for the same reason.
+  private logUnmerged(unmerged: WorktreeListEntry[], base: string) {
+    const count = unmerged.length;
+    this.log(
+      `Skipped ${chalk.bold(formatCount(count))} worktree ${count === 1 ? "branch" : "branches"} with unpushed commits not found in ${base}:`,
+    );
+    unmerged.forEach((wt) => {
+      this.log(
+        `- ${worktreeListEntryToListName(wt, "yellow", { agents: true })}`,
+      );
+    });
+  }
+
   // Rendered with the ordinary detail list, the issue detail and the agent
   // detail: the details carry the count of unpushed commits or of uncommitted
   // changes, which is what tells a reader why the canceled issue did not decide,
@@ -216,13 +250,15 @@ export default class Cleanup extends BaseCommand {
   }
 
   // Each section is guarded here rather than at the call sites, which carry one
-  // kind of hold-back far more often than all four at once. An unguarded
+  // kind of hold-back far more often than all five at once. An unguarded
   // heading would read "Skipped 0 worktree branches …".
   private logHeldBack(
     skipped: WorktreeListEntry[],
     agentSkipped: WorktreeListEntry[],
     uncountable: WorktreeListEntry[],
     canceledUnconfirmed: WorktreeListEntry[],
+    unmerged: WorktreeListEntry[],
+    unmergedBase: string,
   ) {
     if (skipped.length > 0) {
       this.logSkipped(skipped);
@@ -236,6 +272,9 @@ export default class Cleanup extends BaseCommand {
     if (canceledUnconfirmed.length > 0) {
       this.logCanceledUnconfirmed(canceledUnconfirmed);
     }
+    if (unmerged.length > 0) {
+      this.logUnmerged(unmerged, unmergedBase);
+    }
   }
 
   public async run(): Promise<void> {
@@ -244,8 +283,8 @@ export default class Cleanup extends BaseCommand {
     // The override overrules the verdict, not the lookup (D6): sessions are
     // always gathered so that what it sweeps past can be named. The sweep itself
     // is classified on copies with the agent stripped and the verdict re-derived,
-    // so the removed set and the four hold-back headings are what they were
-    // before agents existed. `gathered` keeps the originals for the naming.
+    // so the removed set and the hold-back headings are what they would be
+    // without agents. `gathered` keeps the originals for the naming.
     const gathered = await gitGetWorktreeList({
       includeAgents: true,
       // The Linear signal is read on every run and is silent without a key
@@ -283,12 +322,28 @@ export default class Cleanup extends BaseCommand {
         !uncountable.includes(wt),
     );
 
+    // Last of all, for the same reason. The base is asked for once, and only when
+    // something is under the heading: a branch with no live remote was counted
+    // against the comparison base, so that is the one to name. A truthy `ahead`
+    // guarantees it resolved (see `countAhead`).
+    const unmerged = allWorktrees.filter(
+      (wt) =>
+        isHeldBackAsUnmerged(wt) &&
+        !skipped.includes(wt) &&
+        !agentSkipped.includes(wt) &&
+        !uncountable.includes(wt) &&
+        !canceledUnconfirmed.includes(wt),
+    );
+    const unmergedBase =
+      unmerged.length > 0 ? await gitGetComparisonBase() : "";
+
     if (
       worktrees.length === 0 &&
       skipped.length === 0 &&
       agentSkipped.length === 0 &&
       uncountable.length === 0 &&
-      canceledUnconfirmed.length === 0
+      canceledUnconfirmed.length === 0 &&
+      unmerged.length === 0
     ) {
       spinner.succeed("No stale worktree branches found.");
       return;
@@ -300,7 +355,14 @@ export default class Cleanup extends BaseCommand {
     // reach the success line above and look identical to a clean sweep.
     if (worktrees.length === 0) {
       spinner.info("No stale worktree branches can be removed safely.");
-      this.logHeldBack(skipped, agentSkipped, uncountable, canceledUnconfirmed);
+      this.logHeldBack(
+        skipped,
+        agentSkipped,
+        uncountable,
+        canceledUnconfirmed,
+        unmerged,
+        unmergedBase,
+      );
       return;
     }
 
@@ -318,7 +380,14 @@ export default class Cleanup extends BaseCommand {
 
     // Reported in both paths: --force means "do not ask me", not "do not tell
     // me". See CLEANUP-DATA-LOSS-PLAN §4.2.
-    this.logHeldBack(skipped, agentSkipped, uncountable, canceledUnconfirmed);
+    this.logHeldBack(
+      skipped,
+      agentSkipped,
+      uncountable,
+      canceledUnconfirmed,
+      unmerged,
+      unmergedBase,
+    );
 
     // Only what the override swept past: removed here, but held back by the
     // agent-aware verdict. Without the flag that set is empty by construction,

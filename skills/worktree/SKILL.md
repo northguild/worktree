@@ -573,7 +573,8 @@ identities, so counting alone reports a merged branch as carrying unpushed work
 for as long as the worktree exists; `cleanup` compares the change itself against
 the comparison base and names the base it landed in — `(Remote removed, merged
 into origin/main)`. A branch that has gained a commit since it was merged is
-carrying real work again and is held back.
+carrying real work again and is held back, and is named under `Skipped … with
+unpushed commits not found in <base>` when its remote is gone or was never set.
 
 A branch made with `branch --linear` carries a record of its issue in git config
 (`branch.<name>.worktreeIssue`). When `linear.apiKey` is set, `cleanup` reads those

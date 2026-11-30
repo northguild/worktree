@@ -44,8 +44,18 @@ carrying work for as long as it existed — on a repository that squash-merges i
 requests, that is every merged branch, and `cleanup` would find nothing to do ever again.
 
 So a worktree that is ahead of its base is asked a second question before anything is decided
-about it: is the change it carries, taken as a whole, already applied in that base? Where it
-is, the worktree is stale and says which base it landed in. Where it is not — including a
+about it: is the change it carries, taken as a whole, already applied in that base? That is
+asked by merging the branch into the base in memory, both ways round, and checking that
+neither changes anything. So it does not matter that the base moved on lines near the branch's
+change after it was cut, as it does whenever another pull request touches the same area.
+Where that merge conflicts, or the git is older than 2.38 and cannot do it, `cleanup` falls
+back to comparing the branch's diff against the base's commits. That is the weaker test: a
+change to the lines around the branch's own defeats it, and so does a squash that carried a
+conflict fix the branch itself does not have. Either way it fails towards keeping the worktree,
+which is then named under one of the headings below. A merge that goes through cleanly and
+does change the base is a no on its own, and the weaker test is not asked: a branch that was
+squash-merged and then reverted on the base would bring its change back, and is kept. Where the change
+is already applied, the worktree is stale and says which base it landed in. Where it is not — including a
 branch that was merged and has picked up a commit since — the commits are real work and hold
 it back exactly as before.
 
@@ -75,7 +85,7 @@ its branch is still counted, from the repository, and it is removed only when th
 clear it. `cleanup` then drops git's record of it and its branch, and leaves the directory for you
 to check for uncommitted work before you delete it by hand.
 
-`cleanup` also reports what it held back, under four headings:
+`cleanup` also reports what it held back, under five headings:
 
 ```text
 Skipped 1 worktree branch that has uncommitted changes:
@@ -86,23 +96,32 @@ Skipped 1 worktree branch with a live agent session:
 - feature/api (Remote removed, Agent: feature-api-1f)
 Skipped 1 worktree branch whose Linear issue is canceled but whose commits are not confirmed on its remote:
 - feature/eng-124-export (Ahead: 2, Linear ENG-124: canceled)
+Skipped 1 worktree branch with unpushed commits not found in origin/main:
+- feature/spike (Remote removed, Ahead: 3)
 ```
 
 The second heading is the one that makes `No stale worktree branches found.` trustworthy in
 the way this matters: that line can no longer be produced by a worktree whose commits could
 not be counted. Such a worktree is always named.
 
-**Those four headings are the whole of what `cleanup` reports.** A worktree carrying
-unmerged commits that it *could* count is not stale, so it is neither removed nor listed —
-it simply does not come up, and neither does a worktree tracking a live remote branch whose
-Linear issue is not canceled. A branch whose issue is canceled is the exception: with
-unmerged commits it is listed under the fourth heading, whether it tracks a live remote, has no
-remote, or lost its remote. Use [`list`](/worktree/commands/list/) to see every worktree and what each one is carrying;
+The fifth heading names a worktree whose remote branch is gone, or was never set, and which
+carries commits that `cleanup` could not find in the base — the branch it was counted against,
+which the heading names. Usually that is real work nobody else has. It can also be a branch
+that was merged in a way `cleanup` could not see through, and the heading is what lets you check:
+a line there is a worktree to look at, never one `cleanup` has quietly decided about. Before it
+existed such a worktree was passed over without a word, and the run looked the same as one with
+nothing to clean up.
+
+**Those five headings are the whole of what `cleanup` reports.** A worktree tracking a live
+remote branch is active work, so it is neither removed nor listed — it simply does not come up.
+A branch whose Linear issue is canceled is the exception: with unmerged commits it is listed under the
+fourth heading, whether it tracks a live remote, has no remote, or lost its remote. Use
+[`list`](/worktree/commands/list/) to see every worktree and what each one is carrying;
 `cleanup` only ever discusses the ones it would sweep and the ones it stopped short of.
 
 The count in every heading `cleanup` prints follows your system locale, so a large number is
-grouped the way your locale writes it: `1,234` in English, `1.234` in German. That is all six:
-`Found …`, the four `Skipped …` above, and the `Removing …` heading `--ignore-agents` prints (below).
+grouped the way your locale writes it: `1,234` in English, `1.234` in German. That is all seven:
+`Found …`, the five `Skipped …` above, and the `Removing …` heading `--ignore-agents` prints (below).
 
 ## Canceled Linear issues
 
