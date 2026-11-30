@@ -1,5 +1,15 @@
 # @northguild/worktree
 
+## 3.2.0
+
+### Minor Changes
+
+- 3a572d2: Add `worktree claude-hook`, so Claude Code's `--worktree`, subagent isolation and background sessions can create and remove worktrees through this tool (the `WorktreeCreate` and `WorktreeRemove` hooks), and copy the gitignored files a root `.worktreeinclude` names.
+
+### Patch Changes
+
+- 7c61a24: `worktree cleanup` now removes a squash-merged worktree even when the default branch changed lines near the branch's changes before the merge. It checks whether merging the branch would change anything, instead of matching patches. A worktree it still holds back for unpushed commits it cannot find in the base is now named in the output rather than skipped silently.
+
 ## 3.1.1
 
 ### Patch Changes
