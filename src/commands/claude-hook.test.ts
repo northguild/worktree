@@ -5,16 +5,19 @@ import {
   realpathSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as agent from "../lib/agent.js";
 import * as gitConfig from "../lib/config.js";
 import { copyEnvFilesFromRootPath } from "../lib/env.js";
 import * as git from "../lib/git.js";
 import { runInstall } from "../lib/install.js";
 import { resetProjectConfigCache } from "../lib/project-config.js";
+import type { WorktreeListEntry } from "../lib/types.js";
 import {
   captureOutput,
   expectCommands,
@@ -201,13 +204,6 @@ describe("claude-hook command", () => {
       ["a double dot", create("a..b")],
       ["a control character", create("a\u0007b")],
       ["an unknown event", JSON.stringify({ hook_event_name: "Stop" })],
-      [
-        "a WorktreeRemove (Phase 2)",
-        JSON.stringify({
-          hook_event_name: "WorktreeRemove",
-          worktree_path: "/x",
-        }),
-      ],
       ["input over the cap", create("x", { pad: "y".repeat(70000) })],
     ])("%s", async (_label, stdin) => {
       await runHook(stdin);
@@ -333,6 +329,286 @@ describe("claude-hook command", () => {
       expect(output.stderr()).toContain(`${worktreesRoot}/x`);
       // Plan §5: the failure message names the removal command.
       expect(output.stderr()).toContain("worktree remove x -f");
+    });
+  });
+
+  describe("WorktreeRemove (Phase 2)", () => {
+    // Expected values: §4.1's remove column and D5/D6 of plan #279, never the
+    // command's own output.
+    let worktree: string;
+    let main: string;
+
+    const remove = (
+      worktreePath: unknown,
+      extra: Record<string, unknown> = {},
+    ) =>
+      JSON.stringify({
+        hook_event_name: "WorktreeRemove",
+        worktree_path: worktreePath,
+        ...extra,
+      });
+
+    const entry = (overrides: Partial<WorktreeListEntry> = {}) =>
+      ({
+        path: worktree,
+        branchName: "feat",
+        remote: "",
+        ahead: 0,
+        uncommittedChanges: 0,
+        pathExists: true,
+        isCurrent: false,
+        ...overrides,
+      }) as WorktreeListEntry;
+
+    const listed = (...entries: WorktreeListEntry[]) =>
+      vi.spyOn(git, "gitGetWorktreeList").mockResolvedValue(entries);
+
+    const removeCalls = () =>
+      mockRun.mock.calls.filter(
+        ([, args]) =>
+          args?.[0] === "branch" ||
+          args?.[0] === "worktree" ||
+          args?.[0] === "prune",
+      );
+
+    const kept = (reason: string | RegExp) => {
+      expect(process.exitCode).toBe(1);
+      expect(output.stdout()).toBe("");
+      expect(output.stderr()).toMatch(reason);
+      expect(output.stderr()).toContain("worktree remove feat -f");
+      expect(removeCalls()).toEqual([]);
+    };
+
+    beforeEach(() => {
+      worktree = join(realpathSync(worktreesRoot), "feat");
+      mkdirSync(worktree, { recursive: true });
+      writeFileSync(join(worktree, ".git"), "gitdir: /x\n");
+      main = realpathSync(sandbox);
+      vi.spyOn(git, "gitGetRootPath").mockResolvedValue(main);
+      vi.spyOn(agent, "getAgentSessions").mockResolvedValue([]);
+      expectCommands(
+        `git worktree remove ${worktree}`,
+        `git worktree remove ${worktree} --force`,
+        "git worktree prune",
+        "git branch -D feat",
+      );
+    });
+
+    it("removes a clean worktree without --force, then its branch, prints nothing", async () => {
+      listed(entry());
+
+      await runHook(remove(worktree, { session_id: "mine" }));
+
+      expect(process.exitCode).toBeUndefined();
+      expect(output.stdout()).toBe("");
+      expect(removeCalls()).toEqual([
+        ["git", ["worktree", "remove", worktree], { cwd: main }],
+        ["git", ["branch", "-D", "feat"], { cwd: main }],
+      ]);
+    });
+
+    it("lists the worktrees from the main checkout's view, the current one included, with sessions", async () => {
+      const list = listed(entry());
+
+      await runHook(remove(worktree));
+
+      expect(list).toHaveBeenCalledWith({
+        includeCurrent: true,
+        includeAgents: true,
+      });
+    });
+
+    it("runs the removal from the main checkout when the process cwd is inside the worktree", async () => {
+      listed(entry());
+      const home = process.cwd();
+      const config = await loadConfig();
+      process.chdir(worktree);
+      try {
+        pipe(remove(worktree));
+        const command = new ClaudeHook([], config);
+        (command as any).parse = vi
+          .fn()
+          .mockResolvedValue({ args: {}, flags: {} });
+        (command as any).parsed = true;
+        await (command as any)._run();
+      } finally {
+        process.chdir(home);
+      }
+
+      expect(process.exitCode).toBeUndefined();
+      expect(removeCalls()).toEqual([
+        ["git", ["worktree", "remove", worktree], { cwd: main }],
+        ["git", ["branch", "-D", "feat"], { cwd: main }],
+      ]);
+    });
+
+    it.each([
+      ["uncommitted changes", { uncommittedChanges: 2 }, /uncommitted/],
+      [
+        "untracked files (counted with the changes by git status -s)",
+        { uncommittedChanges: 1 },
+        /uncommitted/,
+      ],
+      ["an unmerged ahead", { ahead: 3 }, /3 commits/],
+      [
+        "an ahead that was not counted",
+        {
+          ahead: undefined,
+          aheadUnknownReason: "origin/main could not be resolved",
+        },
+        /could not be counted/,
+      ],
+      [
+        "another blocking session",
+        { agent: { name: "claude", sessionId: "theirs", live: true } },
+        /session/,
+      ],
+    ])("keeps the worktree and branch with %s, exit 1", async (_l, overrides, reason) => {
+      listed(entry(overrides as Partial<WorktreeListEntry>));
+
+      await runHook(remove(worktree, { session_id: "mine" }));
+
+      kept(reason);
+    });
+
+    it("is not blocked by the caller's own session", async () => {
+      listed(
+        entry({ agent: { name: "claude", sessionId: "mine", live: true } }),
+      );
+
+      await runHook(remove(worktree, { session_id: "mine" }));
+
+      expect(process.exitCode).toBeUndefined();
+      expect(removeCalls()).toHaveLength(2);
+    });
+
+    it("does not call the caller's own session another one when changes keep the worktree", async () => {
+      listed(
+        entry({
+          uncommittedChanges: 2,
+          agent: { name: "claude", sessionId: "mine", live: true },
+        }),
+      );
+
+      await runHook(remove(worktree, { session_id: "mine" }));
+
+      kept(/uncommitted/);
+      expect(output.stderr()).not.toContain("another session");
+    });
+
+    // D6: "no blocking agent session other than the caller's", even when the
+    // entry's one session slot holds the caller's own.
+    it("keeps the worktree when another blocking session shares it with the caller's own", async () => {
+      const own = { name: "claude", sessionId: "mine", live: true };
+      listed(entry({ agent: own }));
+      vi.spyOn(agent, "getAgentSessions").mockResolvedValue([
+        { name: "claude", sessionId: "mine", cwd: worktree },
+        { name: "other-claude", sessionId: "theirs", cwd: worktree },
+      ]);
+
+      await runHook(remove(worktree, { session_id: "mine" }));
+
+      kept(/another session \(other-claude\)/);
+    });
+
+    it("removes when the only other session in the worktree is idle", async () => {
+      listed(
+        entry({ agent: { name: "claude", sessionId: "mine", live: true } }),
+      );
+      vi.spyOn(agent, "getAgentSessions").mockResolvedValue([
+        { name: "claude", sessionId: "mine", cwd: worktree },
+        { name: "idle", sessionId: "theirs", cwd: worktree, status: "idle" },
+      ]);
+
+      await runHook(remove(worktree, { session_id: "mine" }));
+
+      expect(process.exitCode).toBeUndefined();
+      expect(removeCalls()).toHaveLength(2);
+    });
+
+    it("removes a merged branch whose ahead is not zero", async () => {
+      listed(entry({ ahead: 4, mergedInto: "origin/main" }));
+
+      await runHook(remove(worktree));
+
+      expect(process.exitCode).toBeUndefined();
+      expect(removeCalls()).toHaveLength(2);
+    });
+
+    it.each([
+      ["the main checkout", () => main],
+      ["a path outside the worktrees directory", () => "/etc"],
+      ["a sibling `<root>.worktrees-old/x`", () => `${main}.worktrees-old/x`],
+    ])("does not touch %s: exit 1, nothing deleted", async (_l, target) => {
+      listed(entry());
+
+      await runHook(remove(target()));
+
+      expect(process.exitCode).toBe(1);
+      expect(output.stdout()).toBe("");
+      expect(output.stderr()).toContain("not a worktree");
+      expect(removeCalls()).toEqual([]);
+    });
+
+    it("exits 2 for a relative worktree_path, with nothing run", async () => {
+      const list = listed(entry());
+
+      await runHook(remove("feat"));
+
+      expect(process.exitCode).toBe(2);
+      expect(output.stdout()).toBe("");
+      expect(output.stderr()).not.toBe("");
+      expect(list).not.toHaveBeenCalled();
+      expect(removeCalls()).toEqual([]);
+    });
+
+    it("matches a symlink to a listed worktree by its real path", async () => {
+      listed(entry());
+      const link = join(
+        mkdtempSync(join(tmpdir(), "claude-hook-ln-")),
+        "alias",
+      );
+      symlinkSync(worktree, link);
+
+      await runHook(remove(link));
+
+      expect(process.exitCode).toBeUndefined();
+      expect(removeCalls()).toHaveLength(2);
+    });
+
+    it("exits 0 with no git write when the directory is already gone", async () => {
+      listed(entry({ pathExists: false, ahead: undefined }));
+      rmSync(worktree, { recursive: true });
+
+      await runHook(remove(worktree));
+
+      expect(process.exitCode).toBeUndefined();
+      expect(output.stdout()).toBe("");
+      expect(removeCalls()).toEqual([]);
+    });
+
+    it("exits 1 with git's reason when git refuses", async () => {
+      listed(entry());
+      mockRun.mockImplementation(async (_file: string, args?: string[]) => {
+        if (args?.[0] === "worktree") {
+          throw Object.assign(new Error("Command failed"), {
+            stderr: "fatal: cannot remove a locked working tree\n",
+          });
+        }
+        return "";
+      });
+
+      await runHook(remove(worktree));
+
+      expect(process.exitCode).toBe(1);
+      expect(output.stdout()).toBe("");
+      expect(output.stderr()).toContain("cannot remove a locked working tree");
+      expect(output.stderr()).toContain("worktree remove feat -f");
+      expect(mockRun).not.toHaveBeenCalledWith(
+        "git",
+        ["branch", "-D", "feat"],
+        expect.anything(),
+      );
     });
   });
 

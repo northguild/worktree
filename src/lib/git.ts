@@ -509,6 +509,36 @@ export function isSafeToRemove(wt: WorktreeListEntry): boolean {
   );
 }
 
+/**
+ * Plan #279 D6: the verdict behind Claude Code's `WorktreeRemove` hook, which
+ * deletes only where nothing would be lost. Stricter than `isSafeToRemove`,
+ * which is cleanup's *stale* verdict and keeps a pushed branch on a live
+ * remote: here the branch is deleted with the worktree, so its commits must be
+ * counted as zero ahead or be merged into the base. Unknown is never safe, for
+ * the change count as for `ahead`. `git status -s` lists untracked files, so
+ * the one count covers uncommitted and untracked alike.
+ *
+ * The caller's own session does not block: Claude Code is the one asking, from
+ * inside the worktree. `hasLiveAgent` already leaves an idle session out. An
+ * entry carries one session, and `findSessionForPath` may pick the caller's own
+ * when another blocking one shares the worktree, so a caller that names its
+ * session must look for the others itself (`claude-hook` does).
+ */
+export function losesNothingOnRemove(
+  wt: WorktreeListEntry,
+  ownSessionId?: string,
+): boolean {
+  if (wt.uncommittedChanges !== 0) {
+    return false;
+  }
+  if (!carriesNoKnownWork(wt)) {
+    return false;
+  }
+  const own =
+    ownSessionId !== undefined && wt.agent?.sessionId === ownSessionId;
+  return !hasLiveAgent(wt) || own;
+}
+
 interface GitGetWorktreeListOptions extends GitGetWorktreesOptions {
   includeAgents?: boolean;
   includeChurn?: boolean;
@@ -926,6 +956,12 @@ type WorktreeTarget = Pick<WorktreeListEntry, "branchName" | "path">;
 
 interface GitNukeWorktreeCmdOptions {
   force?: boolean;
+  /**
+   * Where both git commands run. Unset, the process's own directory, which is
+   * wrong for a caller standing inside the worktree it removes: the second
+   * command could not start in a directory that no longer exists.
+   */
+  cwd?: string;
 }
 
 // Sequential awaits stand in for the `&&` chain: a rejection stops the sequence
@@ -945,26 +981,27 @@ interface GitNukeWorktreeCmdOptions {
 // (#214). A worktree whose directory is already gone is pruned instead.
 export async function gitNukeWorktreeCmd(
   { branchName, path }: WorktreeTarget,
-  { force = false }: GitNukeWorktreeCmdOptions = {},
+  { force = false, cwd }: GitNukeWorktreeCmdOptions = {},
 ) {
+  // Third argument only when given, so every other caller's call is unchanged.
+  const at = cwd === undefined ? [] : [{ cwd }];
   // A directory without its `.git` file is not a working tree git can remove,
   // so it is pruned like a missing one. The directory is left where it is.
   if (fs.existsSync(path) && fs.existsSync(`${path}/.git`)) {
-    await run("git", [
-      "worktree",
-      "remove",
-      path,
-      ...(force ? ["--force"] : []),
-    ]);
+    await run(
+      "git",
+      ["worktree", "remove", path, ...(force ? ["--force"] : [])],
+      ...at,
+    );
   } else {
     // The directory is already gone, and an earlier prune in the same run may
     // already have dropped git's record of it, in which case `remove` refuses
     // with "is not a working tree". Pruning drops the record either way, which
     // is what frees the branch for the delete below.
-    await run("git", ["worktree", "prune"]);
+    await run("git", ["worktree", "prune"], ...at);
   }
   if (branchName !== DETACHED_LABEL) {
-    await run("git", ["branch", "-D", branchName]);
+    await run("git", ["branch", "-D", branchName], ...at);
   }
 }
 
@@ -1014,7 +1051,7 @@ export function findWorktreeByTarget<T extends WorktreeTarget>(
  * What git said when a command failed: its stderr on one line, or Node's own
  * message when there is none. execFile puts the captured stderr on the error.
  */
-function toGitReason(error: unknown): string {
+export function toGitReason(error: unknown): string {
   const stderr =
     error instanceof Error &&
     "stderr" in error &&

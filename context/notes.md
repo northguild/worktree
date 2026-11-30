@@ -23,3 +23,14 @@ Non-blocking observations from the gates. Branch-local; `/feature-close` deletes
 - Spinner and failure text still say "env files"; `env-files.mdx` "The same applies to a file named under `copy`" omits `.worktreeinclude`.
 - `fs.existsSync(.worktreeinclude)` is evaluated twice (`env.ts:100`, `:234`).
 - The `**/` bullet's "or is named after the `**/`" compresses Claude's "first name after `**/` is in the directory's path".
+
+## Phase 2 — `WorktreeRemove`
+
+- The hook gates the delete on `risks.length > 0`, not on `losesNothingOnRemove` directly; they agree today, but a drift in `describeRisks` would delete a refused tree.
+- The hook's "untracked files" row is the same input as the uncommitted row; the real pin is `git.test.ts` counting `?? c.ts` (on main). `git worktree remove` without `--force` is a second guard.
+- "ahead of its base" is counted against `@{u}` where an upstream exists; "upstream or base" would be accurate.
+- Untested: a detached HEAD target (the `-f` hint names the path); a `prunable` entry whose directory is still on disk (pruned and `branch -D`'d, directory left).
+- If `branch -D` fails after `git worktree remove` succeeded, the message still says git refused to remove the worktree.
+- `removeCalls`' `args?.[0] === "prune"` can never match (dead, harmless).
+- The re-scan's realpath step is untested (test paths are already real); sessions with no `sessionId` count as "other" and refuse (fails safe); a failed session listing reads as no sessions, as in the gather.
+- On main: a gone directory under a symlinked prefix is compared as written, so the hook exits 1 instead of 0 (fails safe).

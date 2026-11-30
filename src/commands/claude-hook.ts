@@ -1,5 +1,11 @@
 import { realpathSync } from "node:fs";
 import { Flags } from "@oclif/core";
+import {
+  findSessionForPath,
+  getAgentSessions,
+  isSessionBlocking,
+  toRealPath,
+} from "../lib/agent.js";
 import { BaseCommand } from "../lib/base-command.js";
 import {
   parseHookInput,
@@ -9,11 +15,19 @@ import {
 import { run } from "../lib/cli.js";
 import { copyEnvFilesFromRootPath } from "../lib/env.js";
 import {
+  DETACHED_LABEL,
+  findWorktreeByTarget,
   gitCreateWorktree,
   gitFetch,
   gitFindBranchCheckout,
   gitGetAbsoluteWorktreesPath,
   gitGetLocalBranches,
+  gitGetRootPath,
+  gitGetWorktreeList,
+  gitNukeWorktreeCmd,
+  hasLiveAgent,
+  losesNothingOnRemove,
+  toGitReason,
 } from "../lib/git.js";
 import { runInstall } from "../lib/install.js";
 import {
@@ -22,12 +36,13 @@ import {
   loadProjectConfig,
 } from "../lib/project-config.js";
 import { InvalidValueError, MissingValueError } from "../lib/prompt.js";
+import type { WorktreeListEntry } from "../lib/types.js";
 
 export default class ClaudeHook extends BaseCommand {
   // D9: kept out of `worktree --help` until its docs land (Phase 4).
   static override hidden = true;
   static override description =
-    `The command behind Claude Code's WorktreeCreate hook: reads the hook's JSON from stdin and creates a worktree.
+    `The command behind Claude Code's WorktreeCreate and WorktreeRemove hooks: reads the hook's JSON from stdin and creates or removes a worktree.
 
 WorktreeCreate reads "name" from stdin, plus --source from the command line.
 It creates the branch "name" like \`worktree branch\` without its prompts,
@@ -35,10 +50,19 @@ issue lookup and opener, or reopens the worktree that name already has.
 Stdout is the worktree's real path, one line, and empty on failure; the
 spinner, the env-file report and everything else go to stderr.
 
+WorktreeRemove reads "worktree_path" and "session_id". It removes only a
+worktree git lists for this repository under <root>.worktrees/, and only
+when nothing would be lost: no uncommitted or untracked changes, no commits
+that exist nowhere else, no other agent session working in it (the caller's
+own session does not count). Then it deletes the worktree and its branch.
+Anything else is kept and the reason is on stderr, with the \`worktree remove
+<branch> -f\` that discards it. Stdout is always empty.
+
 Exit codes:
-0 created, or reopened
-1 git, copy or install failed (a worktree that was made is kept and its path
-named on stderr)
+0 created, reopened, removed, or the directory was already gone
+1 create: git, copy or install failed (a worktree that was made is kept and
+its path named on stderr). remove: not a worktree of this repository, would
+lose work, or git refused
 2 bad input, a --source that is not a commit, an unapproved postCreate, or a
 name taken by a branch with no worktree or a checkout elsewhere`;
   static override examples = [
@@ -56,11 +80,9 @@ name taken by a branch with no worktree or a checkout elsewhere`;
   public async run(): Promise<void> {
     const { flags } = await this.parse(ClaudeHook);
     const input = parseHookInput(await readHookStdin(process.stdin));
-    if (input.event !== "WorktreeCreate") {
-      // Phase 2 adds remove; until then it is refused like an unknown event.
-      throw new InvalidValueError(
-        `The ${input.event} hook event is not supported yet.`,
-      );
+    if (input.event === "WorktreeRemove") {
+      await this.removeWorktree(input.worktreePath, input.sessionId);
+      return;
     }
 
     const name = input.name;
@@ -112,6 +134,72 @@ name taken by a branch with no worktree or a checkout elsewhere`;
   }
 
   /**
+   * D5 and D6: only a worktree git lists under `<root>.worktrees/`, and only
+   * when nothing would be lost. The list is gathered with the current worktree
+   * kept, since the hook usually runs inside the one it removes, and git is
+   * run from the main checkout, since that directory is about to go.
+   */
+  private async removeWorktree(
+    worktreePath: string,
+    sessionId: string | undefined,
+  ) {
+    const root = await gitGetRootPath();
+    const worktrees = await gitGetWorktreeList({
+      includeCurrent: true,
+      includeAgents: true,
+    });
+    const worktree = findWorktreeByTarget(worktrees, worktreePath);
+    if (!worktree) {
+      this.error(
+        `${worktreePath} is not a worktree of this repository under ${root}.worktrees/, so nothing was removed. Check the path Claude Code passed, or list this repository's worktrees with \`worktree list\`.`,
+        { exit: 1 },
+      );
+    }
+
+    // Nothing is left to delete; the record and branch are for `remove` and
+    // `cleanup` to clear.
+    if (!worktree.pathExists && !worktree.prunable) {
+      return;
+    }
+
+    const target =
+      worktree.branchName === DETACHED_LABEL
+        ? worktree.path
+        : worktree.branchName;
+    const risks = describeRisks(worktree, sessionId);
+    // The entry holds one session, and when that is the caller's own another
+    // blocking one may sit behind it (D6): look again without the caller's.
+    if (
+      risks.length === 0 &&
+      sessionId !== undefined &&
+      worktree.agent?.sessionId === sessionId
+    ) {
+      const others = (await getAgentSessions()).filter(
+        (session) => session.sessionId !== sessionId,
+      );
+      const other = findSessionForPath(others, await toRealPath(worktree.path));
+      if (other && isSessionBlocking(other)) {
+        risks.push(`another session (${other.name}) is working in it`);
+      }
+    }
+    if (risks.length > 0) {
+      this.error(
+        `Kept the worktree ${target} at ${worktree.path}: ${risks.join("; ")}. Nothing was removed. If that work is not needed, run \`worktree remove ${target} -f\`.`,
+        { exit: 1 },
+      );
+    }
+
+    try {
+      await gitNukeWorktreeCmd(worktree, { cwd: root });
+    } catch (error) {
+      this.error(
+        `Git refused to remove the worktree ${target} at ${worktree.path}: ${toGitReason(error)}. Fix that, or run \`worktree remove ${target} -f\` to discard it.`,
+        { exit: 1 },
+      );
+    }
+  }
+
+  /**
    * D3: a name that already has a worktree under `<root>.worktrees/` is
    * reopened — its path is the answer and nothing is copied or installed. The
    * other states of a taken name are refused with `branch`'s messages.
@@ -158,4 +246,36 @@ name taken by a branch with no worktree or a checkout elsewhere`;
     }
     return source;
   }
+}
+
+/** Why `losesNothingOnRemove` says no, in words; empty when it says yes. */
+function describeRisks(worktree: WorktreeListEntry, sessionId?: string) {
+  if (losesNothingOnRemove(worktree, sessionId)) {
+    return [];
+  }
+  const risks: string[] = [];
+  if (worktree.uncommittedChanges === undefined) {
+    risks.push("its uncommitted changes could not be counted");
+  } else if (worktree.uncommittedChanges > 0) {
+    risks.push(
+      `it has ${worktree.uncommittedChanges} uncommitted or untracked change${worktree.uncommittedChanges > 1 ? "s" : ""}`,
+    );
+  }
+  if (worktree.ahead === undefined && !worktree.mergedInto) {
+    risks.push(
+      `its unpushed commits could not be counted${worktree.aheadUnknownReason ? ` (${worktree.aheadUnknownReason})` : ""}`,
+    );
+  } else if (worktree.ahead && !worktree.mergedInto) {
+    risks.push(
+      `it is ${worktree.ahead} commit${worktree.ahead > 1 ? "s" : ""} ahead of its base and not merged`,
+    );
+  }
+  if (
+    hasLiveAgent(worktree) &&
+    worktree.agent &&
+    worktree.agent.sessionId !== sessionId
+  ) {
+    risks.push(`another session (${worktree.agent.name}) is working in it`);
+  }
+  return risks;
 }
