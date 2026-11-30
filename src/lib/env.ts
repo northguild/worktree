@@ -31,6 +31,13 @@ const ENV_FILE_PATHSPECS = [
 const NODE_MODULES_PATHSPEC = ":(glob,exclude)**/node_modules/**";
 
 /**
+ * The root file whose gitignore-syntax patterns choose more files to copy. It
+ * is Claude Code's name and rule: a file is copied when it is gitignored *and*
+ * matches a pattern here.
+ */
+const WORKTREEINCLUDE_FILE = ".worktreeinclude";
+
+/**
  * Whether copyFileSync can copy this path as a file. A link to nothing (ENOENT)
  * or a link loop (ELOOP) is not one. Any other stat error keeps the path, so
  * the copy below fails on it loudly and names the file, rather than the file
@@ -72,16 +79,59 @@ async function gitListIgnoredEnvFiles(
   gitRootPath: string,
   copyPatterns: readonly string[],
 ) {
+  const [selected, included] = await Promise.all([
+    gitListIgnored(gitRootPath, copyPatterns),
+    gitListWorktreeInclude(gitRootPath),
+  ]);
+  const seen = new Set(selected);
+  return [...selected, ...included.filter((entry) => !seen.has(entry))];
+}
+
+/**
+ * The files `.worktreeinclude` selects: gitignored, and matching its patterns.
+ *
+ * git parses the patterns, so gitignore syntax (`!`, `**`, a trailing `/`) is
+ * git's rather than ours. `--exclude-from` alone lists the untracked files the
+ * patterns match, which is not yet "and ignored"; the intersection with what
+ * git ignores on its own is what keeps a tracked file, or an untracked one
+ * nobody ignored, out. Without the file there is nothing to ask git.
+ */
+async function gitListWorktreeInclude(gitRootPath: string) {
+  if (!fs.existsSync(path.join(gitRootPath, WORKTREEINCLUDE_FILE))) {
+    return [];
+  }
+  const [matching, ignored] = await Promise.all([
+    gitListFiles(gitRootPath, [`--exclude-from=${WORKTREEINCLUDE_FILE}`]),
+    gitListFiles(gitRootPath, ["--exclude-standard"]),
+  ]);
+  const ignoredSet = new Set(ignored);
+  return matching.filter((entry) => ignoredSet.has(entry));
+}
+
+/**
+ * `ls-files --others --ignored` under `excludeArgs`, with `node_modules` out
+ * and the nested-repository and broken-link entries dropped, as below.
+ */
+function gitListFiles(gitRootPath: string, excludeArgs: readonly string[]) {
+  return gitListIgnored(gitRootPath, [], excludeArgs, []);
+}
+
+async function gitListIgnored(
+  gitRootPath: string,
+  copyPatterns: readonly string[],
+  excludeArgs: readonly string[] = ["--exclude-standard"],
+  envPathspecs: readonly string[] = ENV_FILE_PATHSPECS,
+) {
   const result = await run(
     "git",
     [
       "ls-files",
       "--others",
       "--ignored",
-      "--exclude-standard",
+      ...excludeArgs,
       "-z",
       "--",
-      ...ENV_FILE_PATHSPECS,
+      ...envPathspecs,
       ...copyPatterns.map((pattern) => `:(glob)${pattern}`),
       NODE_MODULES_PATHSPEC,
     ],
@@ -179,7 +229,11 @@ export async function copyEnvFilesFromRootPath(
   // env file someone expected looks identical to one that never needed any, and
   // this line is what separates "none found" from "the copy never ran".
   // With patterns the list is no longer only env files, so it says "files".
-  const noun = copy.length > 0 ? "file" : "env file";
+  const noun =
+    copy.length > 0 ||
+    fs.existsSync(path.join(gitRootPath, WORKTREEINCLUDE_FILE))
+      ? "file"
+      : "env file";
   if (envFiles.length === 0) {
     say(`No ${noun}s to copy from ${gitRootPath}`);
     return [];

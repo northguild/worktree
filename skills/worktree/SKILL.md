@@ -61,8 +61,8 @@ worktree branch feature/add-bulk-actions --source origin/release/1.4
 
 Creates a branch, adds a worktree under `<repo>.worktrees/feature/add-bulk-actions`,
 copies the gitignored env files from the root worktree (plus any gitignored
-file the project's `.worktree.yml` lists under `copy`, which `checkout` copies
-too), and opens the directory
+file the project's `.worktree.yml` lists under `copy` or a root
+`.worktreeinclude` matches, which `checkout` copies too), and opens the directory
 in the configured `codeEditor` — or, when `opener` is `herdr`, as a Herdr space,
 or, when it is `rex`, as a Rex session, labelled with the branch name. With
 `opener` `auto` it opens in the Herdr or Rex the command runs inside (Herdr
@@ -722,8 +722,9 @@ command stops with exit `2`: on such a user file before it does anything, on suc
 
 The file's `copy` list (relative globs such as `config/master.key`) names extra
 files for `branch` and `checkout` to copy with the env files. A path must be
-gitignored to be copied; a tracked file never is. Copied files are listed in
-`envFilesCopied`, and `branch --dry-run` copies nothing.
+gitignored to be copied; a tracked file never is. A `.worktreeinclude` at the
+repository root (`.gitignore` syntax, `!` allowed) adds the gitignored files it
+matches in the same way. Copied files are listed in `envFilesCopied`, and `branch --dry-run` copies nothing.
 
 | Key | Example value | Required for |
 |---|---|---|

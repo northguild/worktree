@@ -46,6 +46,30 @@ matched by your ignore rules. **A `copy` path must be gitignored to be copied** 
 the new worktree, and a file git neither tracks nor ignores is left behind. These files are reported in the
 same list as env files, and `worktree checkout` copies them too.
 
+### Other files, from `.worktreeinclude`
+
+A repository can also name files in a `.worktreeinclude` at its root, the file Claude Code reads for the same
+job. It uses `.gitignore` syntax, and a file is copied only when it is **both** gitignored and matched by a
+pattern in it:
+
+```gitignore
+config/master.key
+certs/*.pem
+!certs/old.pem
+```
+
+- Git reads the patterns, so `!`, `**` and a trailing `/` mean what they mean in `.gitignore`. A `!` pattern
+  leaves out a file an earlier line matched.
+- A tracked file is never copied, and neither is a file git neither tracks nor ignores: add it to
+  `.gitignore` first.
+- These files join the env files and the `copy` entries in the one list, and `worktree branch`,
+  `worktree checkout` and `worktree claude-hook` all copy them.
+- `node_modules` is still never copied.
+- One difference from Claude Code: for a `**/` pattern, Claude Code skips files inside a wholly gitignored
+  directory unless that directory matches the pattern or is named after the `**/`. This copies every
+  gitignored file the pattern matches, wherever it sits: `vendor/x/config.json` for `**/config.json`, even
+  when `vendor/` is gitignored.
+
 ## Check What Gets Copied
 
 Every copied file is listed by path, so the output is worth a glance:

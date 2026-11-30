@@ -11,3 +11,15 @@ Non-blocking observations from the gates. Branch-local; `/feature-close` deletes
 - Untested orderings: `--source` resolved after the fetch; D4's "one stderr line"; D2's "no opener or agent".
 - The postCreate refusal replaces the original `MissingValueError` without keeping it as `cause` (deliberate: its advice was wrong here).
 - On main, not this feature: the name containment check is textual (a symlinked dir under `<root>.worktrees/` could escape it; `branch` shares it); `isValidBranchName` accepts some names git refuses (`a/.b`), exiting 1 instead of 2; a failing `gitListIgnoredEnvFiles` after the tree exists exits 1 without naming the tree (`env.ts:168-175`).
+
+## Phase 3 — `.worktreeinclude` in the copy
+
+- No test pins dedup (a path both env shapes/`copy` and `.worktreeinclude` select is copied once), though `envFilesCopied` is JSON contract.
+- The heading switch from "env files" to "files" when `.worktreeinclude` exists is untested.
+- The tracked-match test uses a file that is also not ignored; a tracked-and-ignored (`git add -f`) file would isolate "tracked is never copied".
+- No test pins the `**/` behaviour (`vendor/` ignored, `**/config.json` → `vendor/x/config.json` copied).
+- `env.ts`'s doc comment on the selection now sits on the merge function; `gitListIgnored` has four positional params and no comment.
+- With a `.worktreeinclude`, every ignored untracked file is stat'd before the intersection; intersect first for large `target/`/`.next/`.
+- Spinner and failure text still say "env files"; `env-files.mdx` "The same applies to a file named under `copy`" omits `.worktreeinclude`.
+- `fs.existsSync(.worktreeinclude)` is evaluated twice (`env.ts:100`, `:234`).
+- The `**/` bullet's "or is named after the `**/`" compresses Claude's "first name after `**/` is in the directory's path".

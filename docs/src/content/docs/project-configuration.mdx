@@ -329,6 +329,10 @@ copy:
   `envFilesCopied` of the `--json` document.
 - **An entry that starts with `/` or `:`, or has a `..` segment, is an error** when the file is read, so a
   pattern cannot reach outside the repository.
+- **`copy` and `.worktreeinclude` add to each other.** A `.worktreeinclude` at the repository root, in
+  `.gitignore` syntax, selects further gitignored files; a file either one names is copied once. `copy` lives in
+  this file and only globs; `.worktreeinclude` is the file Claude Code reads, with `!` patterns. See
+  [Environment Files](/worktree/guides/env-files/#other-files-from-worktreeinclude).
 - **Nothing is asked first.** Unlike steps that run commands, copying executes nothing and stays within your
   own clone, so no approval is needed.
 - **`worktree branch --dry-run` copies nothing**, like everything else it skips.
