@@ -104,6 +104,10 @@ The count in every heading `cleanup` prints follows your system locale, so a lar
 grouped the way your locale writes it: `1,234` in English, `1.234` in German. That is all six:
 `Found …`, the four `Skipped …` above, and the `Removing …` heading `--ignore-agents` prints (below).
 
+## Worktrees Claude Code keeps
+
+With the [`claude-hook` hooks](/worktree/commands/claude-hook/) set, Claude Code makes its worktrees under `<repo>.worktrees/`. It does not run `WorktreeRemove` for the ones it made for a subagent or a workflow agent, so they stay until something removes them. They are ordinary worktrees to `cleanup`, `list` and `remove`, and `cleanup` clears each one on the rules above once it is stale. `cleanup` does not look in `.claude/worktrees/`: Claude Code's own sweep owns what it made there.
+
 ## Canceled Linear issues
 
 A branch made with [`branch --linear`](/worktree/commands/branch/) carries a record of its issue in git

@@ -189,9 +189,9 @@ describe("the relevance floor (plan #309 §9 Q14)", () => {
 });
 
 describe("the corpus the build writes", () => {
-  it("has one route per docs page: 29", () => {
-    expect(BUILT.routes).toHaveLength(29);
-    expect(BUILT.counts.pages).toBe(29);
+  it("has one route per docs page: 30", () => {
+    expect(BUILT.routes).toHaveLength(30);
+    expect(BUILT.counts.pages).toBe(30);
     expect(BUILT.routes).toContain("/");
     expect(BUILT.routes).toContain("/commands/branch/");
   });

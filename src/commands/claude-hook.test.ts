@@ -613,9 +613,10 @@ describe("claude-hook command", () => {
   });
 
   describe("visibility (g)", () => {
-    it("is not listed by `worktree --help`, though a listed command is", async () => {
-      // oclif's help filters on each command's `hidden` (D9); ours is read from
-      // the class, a visible command stands beside it.
+    it("is listed by `worktree --help`, beside a hidden command that is not", async () => {
+      // oclif's help filters on each command's `hidden` (D9, un-hidden in
+      // Phase 4); ours is read from the class, a command hidden on purpose
+      // stands beside it to show the filter is the one at work.
       const config = await loadConfig();
       const loadable = (id: string, hidden: boolean) =>
         ({
@@ -632,15 +633,15 @@ describe("claude-hook command", () => {
       Object.defineProperty(config, "commands", {
         value: [
           loadable("claude-hook", ClaudeHook.hidden === true),
-          loadable("open", false),
+          loadable("secret", true),
         ],
       });
       const { Help } = await import("@oclif/core");
 
       await new Help(config).showHelp([]);
 
-      expect(output.stdout()).toContain("open");
-      expect(output.stdout()).not.toContain("claude-hook");
+      expect(output.stdout()).toContain("claude-hook");
+      expect(output.stdout()).not.toContain("secret");
     });
   });
 });

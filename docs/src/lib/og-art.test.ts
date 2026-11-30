@@ -62,7 +62,7 @@ function luminance(r: number, g: number, b: number) {
 
 describe("renderCard", () => {
   it("returns a 1200 x 630 palette PNG under 307,200 bytes for the site card and every page", async () => {
-    expect(keys).toHaveLength(29);
+    expect(keys).toHaveLength(30);
     for (const key of keys) {
       const png = await renderCard(cards[key]);
       const view = Buffer.from(png);

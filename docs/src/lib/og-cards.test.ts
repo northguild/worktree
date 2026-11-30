@@ -40,13 +40,13 @@ describe("ogCards", () => {
   const entries = docsEntries();
   const cards = ogCards(entries);
 
-  it("reads 30 source files: 29 pages and the 404", () => {
-    expect(entries).toHaveLength(30);
+  it("reads 31 source files: 30 pages and the 404", () => {
+    expect(entries).toHaveLength(31);
   });
 
-  it("has the site card and one card per page except the landing and the 404: 29 keys", () => {
-    // 30 source files, less index (the landing's card is the site card) and 404 (no card), plus `site`.
-    expect(Object.keys(cards)).toHaveLength(29);
+  it("has the site card and one card per page except the landing and the 404: 30 keys", () => {
+    // 31 source files, less index (the landing's card is the site card) and 404 (no card), plus `site`.
+    expect(Object.keys(cards)).toHaveLength(30);
     expect(cards).toHaveProperty("site");
     expect(cards).not.toHaveProperty("index");
     expect(cards).not.toHaveProperty("404");

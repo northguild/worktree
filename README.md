@@ -263,6 +263,7 @@ Only the owner of `linear.apiKey` (or the ids in `linear.agentAllow`) can start 
 | `worktree remove [branch]`          | Remove one or more worktrees                        |
 | `worktree cleanup`                  | Remove stale worktrees that are safe to delete      |
 | `worktree linear-listen`            | Start a worktree for each Linear agent delegation   |
+| `worktree claude-hook`              | Make Claude Code create and remove worktrees with this tool |
 
 For command help at any time:
 

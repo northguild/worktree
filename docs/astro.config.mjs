@@ -48,6 +48,7 @@ export default defineConfig({
             { label: "rename", slug: "commands/rename" },
             { label: "cleanup", slug: "commands/cleanup" },
             { label: "linear-listen", slug: "commands/linear-listen" },
+            { label: "claude-hook", slug: "commands/claude-hook" },
           ],
         },
         { label: "Configuration", slug: "configuration" },

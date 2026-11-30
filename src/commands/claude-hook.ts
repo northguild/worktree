@@ -39,8 +39,6 @@ import { InvalidValueError, MissingValueError } from "../lib/prompt.js";
 import type { WorktreeListEntry } from "../lib/types.js";
 
 export default class ClaudeHook extends BaseCommand {
-  // D9: kept out of `worktree --help` until its docs land (Phase 4).
-  static override hidden = true;
   static override description =
     `The command behind Claude Code's WorktreeCreate and WorktreeRemove hooks: reads the hook's JSON from stdin and creates or removes a worktree.
 

@@ -621,6 +621,37 @@ agent name and a Claude `--name` session keep the old branch name. The Rex relab
 Note that `--ignore-agents` now closes a live agent's space or session too, taking down the
 panes it is working in along with the directory.
 
+### Make Claude Code use these worktrees (`claude-hook`)
+
+`worktree claude-hook` is the command behind Claude Code's `WorktreeCreate` and `WorktreeRemove` hooks. It reads
+the hook's JSON from stdin, so it is not run by hand. A person pastes both hooks into `.claude/settings.json` or
+`~/.claude/settings.json`; the CLI writes no Claude settings.
+
+```json
+{
+  "hooks": {
+    "WorktreeCreate": [
+      { "hooks": [{ "type": "command", "command": "worktree claude-hook", "timeout": 1800 }] }
+    ],
+    "WorktreeRemove": [
+      { "hooks": [{ "type": "command", "command": "worktree claude-hook" }] }
+    ]
+  }
+}
+```
+
+- **Create** makes the branch `name` (no `worktree-` prefix) in `<repo>.worktrees/<name>` from `--source`, else
+  `defaultSourceBranch`, else `origin/main`; copies env, `copy` and `.worktreeinclude` files; runs the install. Stdout
+  is the real path and nothing else. An existing name is reopened. `timeout` is in seconds (default 600), so raise it
+  where an install is slow.
+- **Remove** deletes the worktree and its branch only when it holds no uncommitted changes, no commits that exist
+  nowhere else and no other agent session. Otherwise it keeps everything, says why on stderr and exits `1`; the
+  `worktree remove <branch> -f` it names discards the work. A path that is not one of this repository's worktrees
+  under `<repo>.worktrees/` is never touched.
+- Exit `0` done, `1` failed or kept, `2` bad input or an unapproved `postCreate` (run `worktree config --approve`).
+- Worktrees Claude Code keeps for subagents and workflow agents are listed and cleaned by `list`, `remove` and
+  `cleanup` like any other.
+
 ### Start worktrees from Linear agent delegations (`linear-listen`)
 
 ```bash
