@@ -406,6 +406,7 @@ describe("claude-hook command", () => {
         `git worktree remove ${worktree}`,
         `git worktree remove ${worktree} --force`,
         "git worktree prune",
+        "git worktree list --porcelain",
         "git branch -D feat",
       );
     });
@@ -605,13 +606,11 @@ describe("claude-hook command", () => {
 
     it("exits 1 with git's reason when git refuses", async () => {
       listed(entry());
-      // A refused `worktree remove` leaves the branch checked out where it was.
-      vi.mocked(git.gitFindBranchCheckout).mockResolvedValue({
-        path: worktree,
-        pathExists: true,
-        inWorktreesRoot: true,
-      });
       mockRun.mockImplementation(async (_file: string, args?: string[]) => {
+        // A refused `worktree remove` leaves the branch checked out where it was.
+        if (args?.[1] === "list") {
+          return `worktree ${main}\nHEAD abc\nbranch refs/heads/main\n\nworktree ${worktree}\nHEAD def\nbranch refs/heads/feat`;
+        }
         if (args?.[0] === "worktree") {
           throw Object.assign(new Error("Command failed"), {
             stderr: "fatal: cannot remove a locked working tree\n",
@@ -643,10 +642,21 @@ describe("claude-hook command", () => {
             stderr: "error: cannot lock ref 'refs/heads/feat'\n",
           });
         }
+        if (args?.[1] === "list") {
+          return `worktree ${main}\nHEAD abc\nbranch refs/heads/main`;
+        }
         return "";
       });
 
       await runHook(remove(worktree));
+
+      // The worktree it ran in is gone by now, so git is asked from the main
+      // checkout (#392 review).
+      expect(mockRun).toHaveBeenCalledWith(
+        "git",
+        ["worktree", "list", "--porcelain"],
+        { cwd: main },
+      );
 
       expect(process.exitCode).toBe(1);
       expect(output.stdout()).toBe("");

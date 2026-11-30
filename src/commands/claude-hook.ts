@@ -200,11 +200,18 @@ name taken by a branch with no worktree or a checkout elsewhere`;
       // The removal runs `worktree remove` (or `prune`) and then `branch -D`.
       // When the branch is no longer checked out anywhere, the first step went
       // through and only the branch is left, so `worktree remove` is no answer.
-      // A lookup that fails says nothing either way, so it keeps the old message.
+      // Asked from the main checkout like the removal: in this very case the
+      // process's own cwd, the worktree, is gone (#392 review). A lookup that
+      // fails says nothing either way, so it keeps the old message.
       const branchFreed =
         worktree.branchName !== DETACHED_LABEL &&
-        (await gitFindBranchCheckout(worktree.branchName).then(
-          (checkout) => checkout === undefined,
+        (await run("git", ["worktree", "list", "--porcelain"], {
+          cwd: root,
+        }).then(
+          (listing) =>
+            !listing
+              .split("\n")
+              .includes(`branch refs/heads/${worktree.branchName}`),
           () => false,
         ));
       if (branchFreed) {
