@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { run } from "./cli.js";
+import { run, runCapturing } from "./cli.js";
 import chalk from "./color.js";
 import { gitGetRootPath } from "./git.js";
 import { createSpinner } from "./progress.js";
@@ -92,20 +92,42 @@ async function gitListIgnoredEnvFiles(
  *
  * git parses the patterns, so gitignore syntax (`!`, `**`, a trailing `/`) is
  * git's rather than ours. `--exclude-from` alone lists the untracked files the
- * patterns match, which is not yet "and ignored"; the intersection with what
- * git ignores on its own is what keeps a tracked file, or an untracked one
- * nobody ignored, out. Without the file there is nothing to ask git.
+ * patterns match, which is not yet "and ignored"; `check-ignore` then keeps
+ * the ones git ignores on its own, which is what keeps a tracked file, or an
+ * untracked one nobody ignored, out. Without the file there is nothing to ask
+ * git.
+ *
+ * The candidates go to `check-ignore` rather than being intersected with a
+ * listing of everything ignored: that listing walks every file under `dist/`,
+ * `target/` or `.venv/`, and past 1 MiB of names `run` rejects it (#392
+ * review). `check-ignore` answers for a file inside an ignored directory too.
  */
 async function gitListWorktreeInclude(gitRootPath: string) {
   if (!fs.existsSync(path.join(gitRootPath, WORKTREEINCLUDE_FILE))) {
     return [];
   }
-  const [matching, ignored] = await Promise.all([
-    gitListFiles(gitRootPath, [`--exclude-from=${WORKTREEINCLUDE_FILE}`]),
-    gitListFiles(gitRootPath, ["--exclude-standard"]),
+  const matching = await gitListFiles(gitRootPath, [
+    `--exclude-from=${WORKTREEINCLUDE_FILE}`,
   ]);
-  const ignoredSet = new Set(ignored);
-  return matching.filter((entry) => ignoredSet.has(entry));
+  if (matching.length === 0) {
+    return [];
+  }
+  // `-z` both ways, as in the listing above. Exit 1 is "none of them ignored".
+  const result = await runCapturing("git", ["check-ignore", "-z", "--stdin"], {
+    cwd: gitRootPath,
+    trim: false,
+    input: `${matching.join("\0")}\0`,
+  });
+  if (result.exitCode === 1) {
+    return [];
+  }
+  if (result.exitCode !== 0) {
+    throw new Error(
+      `git check-ignore exited with code ${result.exitCode}: ${result.stderr}`,
+    );
+  }
+  const ignored = new Set(result.stdout.split("\0"));
+  return matching.filter((entry) => ignored.has(entry));
 }
 
 /**

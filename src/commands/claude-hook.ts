@@ -115,10 +115,17 @@ name taken by a branch with no worktree or a checkout elsewhere`;
     }
 
     const projectPath = await gitCreateWorktree(name, source, { fetch: false });
-    await copyEnvFilesFromRootPath(projectPath, {
-      report: "stderr",
-      copy: project.status === "loaded" ? project.config.copy : undefined,
-    });
+    try {
+      await copyEnvFilesFromRootPath(projectPath, {
+        report: "stderr",
+        copy: project.status === "loaded" ? project.config.copy : undefined,
+      });
+    } catch (error) {
+      this.error(
+        `Copying the gitignored files failed (${error instanceof Error ? error.message : String(error)}). The worktree was created at ${projectPath} and kept. Copy them there, or run \`worktree remove ${name} -f\` and re-run.`,
+        { exit: 1 },
+      );
+    }
 
     const installed = await runInstall(projectPath, undefined);
     if (installed.ran && !installed.ok) {
@@ -190,6 +197,22 @@ name taken by a branch with no worktree or a checkout elsewhere`;
     try {
       await gitNukeWorktreeCmd(worktree, { cwd: root });
     } catch (error) {
+      // The removal runs `worktree remove` (or `prune`) and then `branch -D`.
+      // When the branch is no longer checked out anywhere, the first step went
+      // through and only the branch is left, so `worktree remove` is no answer.
+      // A lookup that fails says nothing either way, so it keeps the old message.
+      const branchFreed =
+        worktree.branchName !== DETACHED_LABEL &&
+        (await gitFindBranchCheckout(worktree.branchName).then(
+          (checkout) => checkout === undefined,
+          () => false,
+        ));
+      if (branchFreed) {
+        this.error(
+          `Removed the worktree at ${worktree.path}, but git did not delete its branch ${worktree.branchName}: ${toGitReason(error)}. Delete it with \`git branch -D ${worktree.branchName}\`.`,
+          { exit: 1 },
+        );
+      }
       this.error(
         `Git refused to remove the worktree ${target} at ${worktree.path}: ${toGitReason(error)}. Fix that, or run \`worktree remove ${target} -f\` to discard it.`,
         { exit: 1 },

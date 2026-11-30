@@ -213,6 +213,33 @@ describe("copyEnvFilesFromRootPath — .worktreeinclude, against a real reposito
     expect(copied.sort()).toEqual([".env", "a.key", "c.pem"]);
   });
 
+  it("copies a matching file that sits inside an ignored directory", async () => {
+    write(repo, ".gitignore", ".venv/\n");
+    write(repo, ".worktreeinclude", ".venv/pyvenv.cfg\n");
+    write(repo, ".venv/pyvenv.cfg");
+    write(repo, ".venv/lib/site.py");
+
+    expect(await copyEnvFilesFromRootPath(destination)).toEqual([
+      ".venv/pyvenv.cfg",
+    ]);
+  });
+
+  // #392 review: the selection used to list every ignored file in the
+  // repository, and `run` rejects past 1 MiB of output. Here the ignored
+  // directory holds about 1.1 MiB of names and the pattern matches one file.
+  it("copies the match when the repository's ignored files run past 1 MiB of names", async () => {
+    write(repo, ".gitignore", "build/\n*.key\n");
+    write(repo, ".worktreeinclude", "*.key\n");
+    write(repo, "a.key");
+    fs.mkdirSync(path.join(repo, "build"));
+    const long = "x".repeat(230);
+    for (let index = 0; index < 4800; index++) {
+      fs.writeFileSync(path.join(repo, "build", `${long}${index}`), "");
+    }
+
+    expect(await copyEnvFilesFromRootPath(destination)).toEqual(["a.key"]);
+  });
+
   it("treats an empty .worktreeinclude as no patterns", async () => {
     write(repo, ".gitignore", "*.key\n");
     write(repo, ".worktreeinclude", "");

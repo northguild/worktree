@@ -82,7 +82,7 @@ Claude Code treats a non-zero exit as a failed removal and leaves the worktree o
 | Exit code | `WorktreeCreate` | `WorktreeRemove` |
 | --- | --- | --- |
 | `0` | created, or an existing one reopened | removed, or the directory was already gone |
-| `1` | git, the copy or the install failed. A worktree that was made is kept and its path named on stderr | not a worktree of this repository, would lose work, or git refused |
+| `1` | git, the copy or the install failed. A worktree that was made is kept and its path named on stderr | not a worktree of this repository, would lose work, or git refused. A branch git would not delete after removing its worktree is named, with the `git branch -D` that deletes it |
 | `2` | bad input, a `--source` that is not a commit, unapproved `postCreate`, or a name taken by a branch with no worktree or a checkout elsewhere | bad input |
 
 The input is checked before anything runs: it is read to a 64 KiB cap, must be JSON, and a create `name` must be a valid branch name that stays inside `<repo>.worktrees/`. The repository is the one the process runs in, never the input's `cwd`.

@@ -330,6 +330,22 @@ describe("claude-hook command", () => {
       // Plan §5: the failure message names the removal command.
       expect(output.stderr()).toContain("worktree remove x -f");
     });
+
+    // #392 review: §4.1 lists the copy among the exit-1 causes that keep and
+    // name the worktree, the same as the install.
+    it("names the kept worktree when the copy fails, and installs nothing", async () => {
+      mockCopy.mockRejectedValue(new Error("git ls-files failed"));
+      mockInstall.mockClear();
+
+      await runHook(create("x"));
+
+      expect(process.exitCode).toBe(1);
+      expect(output.stdout()).toBe("");
+      expect(output.stderr()).toContain("git ls-files failed");
+      expect(output.stderr()).toContain(`${worktreesRoot}/x`);
+      expect(output.stderr()).toContain("worktree remove x -f");
+      expect(mockInstall).not.toHaveBeenCalled();
+    });
   });
 
   describe("WorktreeRemove (Phase 2)", () => {
@@ -589,6 +605,12 @@ describe("claude-hook command", () => {
 
     it("exits 1 with git's reason when git refuses", async () => {
       listed(entry());
+      // A refused `worktree remove` leaves the branch checked out where it was.
+      vi.mocked(git.gitFindBranchCheckout).mockResolvedValue({
+        path: worktree,
+        pathExists: true,
+        inWorktreesRoot: true,
+      });
       mockRun.mockImplementation(async (_file: string, args?: string[]) => {
         if (args?.[0] === "worktree") {
           throw Object.assign(new Error("Command failed"), {
@@ -609,6 +631,29 @@ describe("claude-hook command", () => {
         ["branch", "-D", "feat"],
         expect.anything(),
       );
+    });
+
+    // #392 review: the worktree is gone by the time `branch -D` fails, so the
+    // message names the branch left behind, not a `worktree remove` to retry.
+    it("says the worktree went and names the branch when only the branch delete fails", async () => {
+      listed(entry());
+      mockRun.mockImplementation(async (_file: string, args?: string[]) => {
+        if (args?.[0] === "branch") {
+          throw Object.assign(new Error("Command failed"), {
+            stderr: "error: cannot lock ref 'refs/heads/feat'\n",
+          });
+        }
+        return "";
+      });
+
+      await runHook(remove(worktree));
+
+      expect(process.exitCode).toBe(1);
+      expect(output.stdout()).toBe("");
+      expect(output.stderr()).toContain(`Removed the worktree at ${worktree}`);
+      expect(output.stderr()).toContain("cannot lock ref");
+      expect(output.stderr()).toContain("git branch -D feat");
+      expect(output.stderr()).not.toContain("worktree remove feat -f");
     });
   });
 
