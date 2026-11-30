@@ -133,6 +133,122 @@ describe("copyEnvFilesFromRootPath — copy patterns, against a real repository"
   });
 });
 
+// #279 Phase 3 (D8): a file is copied when it is gitignored AND matches a
+// pattern in the root `.worktreeinclude`, Claude Code's rule (worktrees.md,
+// "Copy gitignored files into worktrees"). Expected values are that rule's
+// own wording, not read back from the implementation.
+describe("copyEnvFilesFromRootPath — .worktreeinclude, against a real repository", () => {
+  it("copies and lists a gitignored file that matches a pattern", async () => {
+    write(repo, ".gitignore", "config/master.key\n");
+    write(repo, ".worktreeinclude", "config/master.key\n");
+    write(repo, "config/master.key", "abc123");
+
+    const copied = await copyEnvFilesFromRootPath(destination);
+
+    expect(copied).toEqual(["config/master.key"]);
+    expect(
+      fs.readFileSync(path.join(destination, "config/master.key"), "utf8"),
+    ).toBe("abc123");
+  });
+
+  it("does not copy a tracked file that matches a pattern", async () => {
+    write(repo, ".worktreeinclude", "config/master.key\n");
+    write(repo, "config/master.key");
+    git("add", "config/master.key");
+    git("commit", "-q", "-m", "track it");
+
+    expect(await copyEnvFilesFromRootPath(destination)).toEqual([]);
+    expect(fs.existsSync(path.join(destination, "config/master.key"))).toBe(
+      false,
+    );
+  });
+
+  it("does not copy an untracked file that is not gitignored", async () => {
+    write(repo, ".worktreeinclude", "config/master.key\n");
+    write(repo, "config/master.key");
+
+    expect(await copyEnvFilesFromRootPath(destination)).toEqual([]);
+  });
+
+  it("does not copy a gitignored file no pattern names", async () => {
+    write(repo, ".gitignore", "*.key\n");
+    write(repo, ".worktreeinclude", "a.key\n");
+    write(repo, "a.key");
+    write(repo, "b.key");
+
+    expect(await copyEnvFilesFromRootPath(destination)).toEqual(["a.key"]);
+  });
+
+  it("lets a ! pattern exclude a file an earlier pattern matched", async () => {
+    write(repo, ".gitignore", "*.key\n");
+    write(repo, ".worktreeinclude", "*.key\n!b.key\n");
+    write(repo, "a.key");
+    write(repo, "b.key");
+
+    expect(await copyEnvFilesFromRootPath(destination)).toEqual(["a.key"]);
+  });
+
+  it("copies nothing under node_modules, whatever the pattern", async () => {
+    write(repo, ".gitignore", "node_modules/\n*.key\n");
+    write(repo, ".worktreeinclude", "**/*.key\n");
+    write(repo, "node_modules/dep/x.key");
+    write(repo, "config/master.key");
+
+    expect(await copyEnvFilesFromRootPath(destination)).toEqual([
+      "config/master.key",
+    ]);
+  });
+
+  it("joins the env files and the copy patterns in one list", async () => {
+    write(repo, ".gitignore", ".env\n*.key\n*.pem\n");
+    write(repo, ".worktreeinclude", "*.key\n");
+    write(repo, ".env");
+    write(repo, "a.key");
+    write(repo, "c.pem");
+
+    const copied = await copyEnvFilesFromRootPath(destination, {
+      copy: ["c.pem"],
+    });
+
+    expect(copied.sort()).toEqual([".env", "a.key", "c.pem"]);
+  });
+
+  it("copies a matching file that sits inside an ignored directory", async () => {
+    write(repo, ".gitignore", ".venv/\n");
+    write(repo, ".worktreeinclude", ".venv/pyvenv.cfg\n");
+    write(repo, ".venv/pyvenv.cfg");
+    write(repo, ".venv/lib/site.py");
+
+    expect(await copyEnvFilesFromRootPath(destination)).toEqual([
+      ".venv/pyvenv.cfg",
+    ]);
+  });
+
+  // #392 review: the selection used to list every ignored file in the
+  // repository, and `run` rejects past 1 MiB of output. Here the ignored
+  // directory holds about 1.1 MiB of names and the pattern matches one file.
+  it("copies the match when the repository's ignored files run past 1 MiB of names", async () => {
+    write(repo, ".gitignore", "build/\n*.key\n");
+    write(repo, ".worktreeinclude", "*.key\n");
+    write(repo, "a.key");
+    fs.mkdirSync(path.join(repo, "build"));
+    const long = "x".repeat(230);
+    for (let index = 0; index < 4800; index++) {
+      fs.writeFileSync(path.join(repo, "build", `${long}${index}`), "");
+    }
+
+    expect(await copyEnvFilesFromRootPath(destination)).toEqual(["a.key"]);
+  });
+
+  it("treats an empty .worktreeinclude as no patterns", async () => {
+    write(repo, ".gitignore", "*.key\n");
+    write(repo, ".worktreeinclude", "");
+    write(repo, "a.key");
+
+    expect(await copyEnvFilesFromRootPath(destination)).toEqual([]);
+  });
+});
+
 // #202: git lists a gitignored nested repository as one directory entry ending
 // in `/`, and the pathspecs do not filter it. Expected values are the real
 // files only: `.env` and the `.dev.vars` beside the nested repositories.

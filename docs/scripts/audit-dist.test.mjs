@@ -19,8 +19,8 @@ import {
 
 // The audit is tested against a small compliant site built here, then broken one rule at a time. Expected
 // values come from plan §4.8 (what the audit asserts), D3 (URL form: https://northguild.dev/worktree/<path>/)
-// and D10 (which JSON-LD types go where) — never from the audit's own constants. The 29 paths are the 24 old
-// routes at 2633f3a, the two #238 added (5c741ee), the Rex Sessions guide (#270) and the `rename` command page (#272) and the custom issue provider guide (#357) under D17 (2026-11-04): /docs becomes the landing at the root, /docs/getting-started becomes
+// and D10 (which JSON-LD types go where) — never from the audit's own constants. The 30 paths are the 24 old
+// routes at 2633f3a, the two #238 added (5c741ee), the Rex Sessions guide (#270) and the `rename` command page (#272) and the custom issue provider guide (#357) and the `claude-hook` page (#279) under D17 (2026-11-04): /docs becomes the landing at the root, /docs/getting-started becomes
 // /getting-started/, every other /docs/<p> becomes /<p>/.
 const ORIGIN = "https://northguild.dev/worktree/";
 const PATHS = [
@@ -36,6 +36,7 @@ const PATHS = [
   "commands/open",
   "commands/remove",
   "commands/rename",
+  "commands/claude-hook",
   "configuration",
   "faq",
   "getting-started",
@@ -348,7 +349,7 @@ function notFoundPage(overrides = {}) {
   ].join("\n");
 }
 
-// #309 phase 1 (D6): `/dox/` is built by Astro as a StarlightPage that is not one of the 29 pages. What it carries is what
+// #309 phase 1 (D6): `/dox/` is built by Astro as a StarlightPage that is not one of the 30 pages. What it carries is what
 // the build renders (read off dist/dox/index.html): `noindex`, the inline script that marks the document, the site header,
 // the search and menu buttons and the settings gear, no footer, and one `astro-island` holding the
 // island's chunk (`DoxPage.<hash>.js`), whose stylesheet is linked from this page alone.
@@ -1036,7 +1037,7 @@ describe("auditDist", () => {
     ).toBe(true);
   });
 
-  it("fails a sitemap that lacks /getting-started/ (29 URLs are expected, not 28)", async () => {
+  it("fails a sitemap that lacks /getting-started/ (30 URLs are expected, not 29)", async () => {
     await write(
       dist,
       "sitemap-0.xml",
@@ -1243,7 +1244,7 @@ describe("auditDist", () => {
     expect((await audit()).some((f) => /faq/.test(f))).toBe(true);
   });
 
-  // llms.txt (D13, plan §4.8): the same 29 URLs as the sitemap, each with a title and the page's description.
+  // llms.txt (D13, plan §4.8): the same 30 URLs as the sitemap, each with a title and the page's description.
   it("fails when llms.txt is missing", async () => {
     await rm(join(dist, "llms.txt"));
     expect((await audit()).some((f) => /llms\.txt/.test(f))).toBe(true);
@@ -1312,7 +1313,7 @@ describe("auditDist", () => {
     );
   });
 
-  // D8: the describedby link to llms.txt, on the 29 pages and not on the 404.
+  // D8: the describedby link to llms.txt, on the 30 pages and not on the 404.
   describe("the describedby link to llms.txt (D8)", () => {
     const LLMS_URL = "https://northguild.dev/worktree/llms.txt";
 
@@ -1443,7 +1444,7 @@ describe("auditDist", () => {
     expect(await audit()).toEqual([]);
   });
 
-  // Phase 15 (the user, 2026-11-04): "ditch the footer" on the landing. The root is still one of the 29 pages, so
+  // Phase 15 (the user, 2026-11-04): "ditch the footer" on the landing. The root is still one of the 30 pages, so
   // the date rule turns around there: the footer that carried it is gone.
 
   it("fails a landing that carries a last-updated date", async () => {
@@ -1597,7 +1598,7 @@ describe("auditDist", () => {
     expect(await audit()).toEqual([]);
   });
 
-  it("does not require a date on 404.html (it is not one of the 29 pages)", async () => {
+  it("does not require a date on 404.html (it is not one of the 30 pages)", async () => {
     // beforeEach's 404.html has none, and the compliant site passes.
     expect(await audit()).toEqual([]);
   });
@@ -2731,7 +2732,7 @@ describe("the Dox link (#309 phase 4)", () => {
     });
 
     // Every page but the landing has a sidebar, so a menu the probe cannot find is a failure, not a page with nothing to
-    // check: otherwise markup that stopped matching would skip the rule on all 28 and pass.
+    // check: otherwise markup that stopped matching would skip the rule on all 29 and pass.
     it("fails a page with a sidebar that has no mobile menu", async () => {
       const failures = await withMenu("");
       expect(failures).toContain(
@@ -3591,7 +3592,7 @@ describe("the Dox page (#309)", () => {
     return doxFailures();
   };
 
-  it("passes a /dox/ that meets every rule, and the 29 pages do not list it", async () => {
+  it("passes a /dox/ that meets every rule, and the 30 pages do not list it", async () => {
     expect(await audit()).toEqual([]);
   });
 

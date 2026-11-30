@@ -1,0 +1,108 @@
+---
+title: "worktree claude-hook: Claude Code worktree hooks"
+description: "worktree claude-hook runs Claude Code's WorktreeCreate and WorktreeRemove hooks, so claude --worktree makes and removes worktrees as worktree branch does."
+---
+
+The command behind Claude Code's `WorktreeCreate` and `WorktreeRemove` hooks. With both set, `claude --worktree <name>`, a subagent with `isolation: worktree` and the other places Claude Code makes a worktree create it with `worktree`: under `<repo>.worktrees/`, with your env files copied and your install run. Claude Code keeps its own defaults, `.claude/worktrees/` and a `worktree-<name>` branch, until you set the hooks.
+
+You do not run it yourself. Claude Code runs it and pipes one JSON object into its stdin.
+
+## Setup
+
+Paste both hooks into `.claude/settings.json` to share them with the repository, or into `~/.claude/settings.json` to use them everywhere. The CLI never edits a Claude Code settings file.
+
+```json
+{
+  "hooks": {
+    "WorktreeCreate": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "worktree claude-hook",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "WorktreeRemove": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "worktree claude-hook"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Both events run the same command line; it reads `hook_event_name` from the input to tell them apart. Neither event takes a `matcher`.
+
+`worktree` must be on the `PATH` Claude Code runs with. Claude Code reads `timeout` in seconds, and the default is 600. Creating a worktree runs your install (`pnpm install`, say) before it returns, so raise `timeout` where an install is slow. The hook above allows 30 minutes. Removal is quick and keeps the default.
+
+To branch from something other than `branch`'s default, add `--source`:
+
+```json
+"command": "worktree claude-hook --source HEAD"
+```
+
+## Create
+
+`WorktreeCreate` reads `name` from the input, plus `--source` from the command line.
+
+- It creates the branch `name`, exactly as typed, in `<repo>.worktrees/<name>`. `claude --worktree feature-auth` gives the branch `worktree branch feature-auth` gives, with no `worktree-` prefix.
+- The base is `--source` if you gave one, otherwise [`defaultSourceBranch`](/worktree/configuration/), otherwise `origin/main`. A `--source` that is not a commit exits `2`.
+- It fetches, reads `.worktree.yml`, runs the steps `postCreate` lists, copies your [env files and `copy` files](/worktree/guides/env-files/), and runs your install. There is no issue lookup, no editor or agent opener and no prompt.
+- **Stdout is the worktree's real path on one line, and nothing else.** Claude Code reads it as the directory to enter. The spinner, the report of copied files and every warning go to stderr. On failure stdout is empty.
+- A name that already has a worktree under `<repo>.worktrees/` is reopened: its path is printed and nothing is copied or installed. Claude Code's own `--worktree` does the same for an existing name.
+
+A project whose `postCreate` steps you have not approved cannot be asked: the hook has no terminal. It exits `2` and says to run `worktree config --approve` once in a terminal.
+
+## Remove
+
+`WorktreeRemove` reads `worktree_path` and `session_id`. Its stdout is always empty.
+
+It touches only a worktree git lists for this repository under `<repo>.worktrees/`. The main checkout, your home directory, a `.claude/worktrees/` directory and a path from another repository exit `1` with nothing deleted. A directory that is already gone exits `0`.
+
+Then it deletes the worktree and its branch, but **only when nothing would be lost**. It keeps the worktree, the branch and everything in them, and exits `1`, when:
+
+- the worktree has uncommitted or untracked changes, or they could not be counted;
+- the branch has commits that exist nowhere else: it is ahead of its base and not merged into it, or the commits could not be counted;
+- another agent session is working in the worktree. The session whose id Claude Code passed as `session_id` does not count, since it is the one asking.
+
+The reason is on stderr, with the `worktree remove <branch> -f` that discards the work. A branch whose commits are all on a remote that still has it is removed, since nothing is lost; `cleanup` keeps such a worktree. Claude Code cannot tell a person choosing "remove" from the model passing `discard_changes: true`, so the hook never forces. If git itself refuses, a locked worktree for one, that is exit `1` with git's reason.
+
+Claude Code treats a non-zero exit as a failed removal and leaves the worktree on disk, with no fallback to `git worktree remove --force`.
+
+## Exit codes
+
+| Exit code | `WorktreeCreate` | `WorktreeRemove` |
+| --- | --- | --- |
+| `0` | created, or an existing one reopened | removed, or the directory was already gone |
+| `1` | git, the copy or the install failed. A worktree that was made is kept and its path named on stderr | not a worktree of this repository, would lose work, or git refused. A branch git would not delete after removing its worktree is named, with the `git branch -D` that deletes it |
+| `2` | bad input, a `--source` that is not a commit, unapproved `postCreate`, or a name taken by a branch with no worktree or a checkout elsewhere | bad input |
+
+The input is checked before anything runs: it is read to a 64 KiB cap, must be JSON, and a create `name` must be a valid branch name that stays inside `<repo>.worktrees/`. The repository is the one the process runs in, never the input's `cwd`.
+
+## How it differs from Claude Code's defaults
+
+| Aspect | Claude Code | With the hooks |
+| --- | --- | --- |
+| Location | `.claude/worktrees/<name>/` | `<repo>.worktrees/<name>/` |
+| Branch | `worktree-<name>` | `<name>` |
+| Base | `worktree.baseRef`: `"fresh"` (the default branch on the remote) or `"head"` | `--source`, then `defaultSourceBranch`, then `origin/main`. The hook input does not carry `baseRef`, so `--source HEAD` stands in for `"head"` |
+| Gitignored files | those a root `.worktreeinclude` matches | those `.worktreeinclude` matches, plus env files and your `copy` patterns, the same as `worktree branch`. See [env files](/worktree/guides/env-files/) |
+| Removal | the worktree and its `worktree-<name>` branch, at once when clean and after a keep-or-remove prompt when it holds work, where choosing remove discards the work | the refusals above: work is never discarded, and the worktree and its branch are kept |
+| Subagent and workflow worktrees | swept by Claude Code once older than `cleanupPeriodDays` | kept: Claude Code does not run `WorktreeRemove` for them. They are in `<repo>.worktrees/`, so [`list`](/worktree/commands/list/), [`remove`](/worktree/commands/remove/) and [`cleanup`](/worktree/commands/cleanup/) see them |
+
+## What it follows
+
+Written against these Claude Code pages, as they read on 2026-11-30:
+
+- [Hooks reference](https://code.claude.com/docs/en/hooks), the `WorktreeCreate` and `WorktreeRemove` sections: the settings shape, the `name`, `worktree_path` and `session_id` input fields, the last stdout line as the path, and the exit-code behaviour.
+- [Run parallel sessions with worktrees](https://code.claude.com/docs/en/worktrees): the defaults the table above compares against, `.worktreeinclude`, and that hook-created worktrees skip Claude Code's own cleanup.
+
+The pages do not say whether Claude Code prompts for, locks or sweeps a hook-created directory that is a linked git worktree outside the repository directory. They say it refuses a directory whose git metadata resolves into the main checkout, which a linked worktree's does not. If a Claude Code release changes either page, [open an issue](https://github.com/northguild/worktree/issues).

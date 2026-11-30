@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { run } from "./cli.js";
+import { run, runCapturing } from "./cli.js";
 import chalk from "./color.js";
 import { gitGetRootPath } from "./git.js";
 import { createSpinner } from "./progress.js";
@@ -29,6 +29,13 @@ const ENV_FILE_PATHSPECS = [
  * never been installed has no directory to copy them into.
  */
 const NODE_MODULES_PATHSPEC = ":(glob,exclude)**/node_modules/**";
+
+/**
+ * The root file whose gitignore-syntax patterns choose more files to copy. It
+ * is Claude Code's name and rule: a file is copied when it is gitignored *and*
+ * matches a pattern here.
+ */
+const WORKTREEINCLUDE_FILE = ".worktreeinclude";
 
 /**
  * Whether copyFileSync can copy this path as a file. A link to nothing (ENOENT)
@@ -72,16 +79,81 @@ async function gitListIgnoredEnvFiles(
   gitRootPath: string,
   copyPatterns: readonly string[],
 ) {
+  const [selected, included] = await Promise.all([
+    gitListIgnored(gitRootPath, copyPatterns),
+    gitListWorktreeInclude(gitRootPath),
+  ]);
+  const seen = new Set(selected);
+  return [...selected, ...included.filter((entry) => !seen.has(entry))];
+}
+
+/**
+ * The files `.worktreeinclude` selects: gitignored, and matching its patterns.
+ *
+ * git parses the patterns, so gitignore syntax (`!`, `**`, a trailing `/`) is
+ * git's rather than ours. `--exclude-from` alone lists the untracked files the
+ * patterns match, which is not yet "and ignored"; `check-ignore` then keeps
+ * the ones git ignores on its own, which is what keeps a tracked file, or an
+ * untracked one nobody ignored, out. Without the file there is nothing to ask
+ * git.
+ *
+ * The candidates go to `check-ignore` rather than being intersected with a
+ * listing of everything ignored: that listing walks every file under `dist/`,
+ * `target/` or `.venv/`, and past 1 MiB of names `run` rejects it (#392
+ * review). `check-ignore` answers for a file inside an ignored directory too.
+ */
+async function gitListWorktreeInclude(gitRootPath: string) {
+  if (!fs.existsSync(path.join(gitRootPath, WORKTREEINCLUDE_FILE))) {
+    return [];
+  }
+  const matching = await gitListFiles(gitRootPath, [
+    `--exclude-from=${WORKTREEINCLUDE_FILE}`,
+  ]);
+  if (matching.length === 0) {
+    return [];
+  }
+  // `-z` both ways, as in the listing above. Exit 1 is "none of them ignored".
+  const result = await runCapturing("git", ["check-ignore", "-z", "--stdin"], {
+    cwd: gitRootPath,
+    trim: false,
+    input: `${matching.join("\0")}\0`,
+  });
+  if (result.exitCode === 1) {
+    return [];
+  }
+  if (result.exitCode !== 0) {
+    throw new Error(
+      `git check-ignore exited with code ${result.exitCode}: ${result.stderr}`,
+    );
+  }
+  const ignored = new Set(result.stdout.split("\0"));
+  return matching.filter((entry) => ignored.has(entry));
+}
+
+/**
+ * `ls-files --others --ignored` under `excludeArgs`, with `node_modules` out
+ * and the nested-repository and broken-link entries dropped, as below.
+ */
+function gitListFiles(gitRootPath: string, excludeArgs: readonly string[]) {
+  return gitListIgnored(gitRootPath, [], excludeArgs, []);
+}
+
+async function gitListIgnored(
+  gitRootPath: string,
+  copyPatterns: readonly string[],
+  excludeArgs: readonly string[] = ["--exclude-standard"],
+  envPathspecs: readonly string[] = ENV_FILE_PATHSPECS,
+) {
   const result = await run(
     "git",
     [
       "ls-files",
       "--others",
       "--ignored",
-      "--exclude-standard",
+      ...excludeArgs,
       "-z",
       "--",
-      ...ENV_FILE_PATHSPECS,
+      ...envPathspecs,
       ...copyPatterns.map((pattern) => `:(glob)${pattern}`),
       NODE_MODULES_PATHSPEC,
     ],
@@ -179,7 +251,11 @@ export async function copyEnvFilesFromRootPath(
   // env file someone expected looks identical to one that never needed any, and
   // this line is what separates "none found" from "the copy never ran".
   // With patterns the list is no longer only env files, so it says "files".
-  const noun = copy.length > 0 ? "file" : "env file";
+  const noun =
+    copy.length > 0 ||
+    fs.existsSync(path.join(gitRootPath, WORKTREEINCLUDE_FILE))
+      ? "file"
+      : "env file";
   if (envFiles.length === 0) {
     say(`No ${noun}s to copy from ${gitRootPath}`);
     return [];

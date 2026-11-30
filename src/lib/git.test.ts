@@ -34,6 +34,7 @@ import {
   gitRenameWorktree,
   gitResolveOriginHead,
   isSafeToRemove,
+  losesNothingOnRemove,
 } from "./git.js";
 import { setNonInteractive } from "./interaction.js";
 import * as issueLink from "./issue-link.js";
@@ -736,6 +737,127 @@ describe("gitCreateWorktree", () => {
   });
 });
 
+// Plan #279 D6: the hook's predicate. Each expected value is D6's own wording
+// ("no uncommitted or untracked changes; `ahead` was counted and is 0, or the
+// branch is `mergedInto` its base; no blocking agent session other than the
+// caller's"), never what the function returned.
+describe("losesNothingOnRemove", () => {
+  function entry(
+    overrides: Partial<WorktreeListEntry> = {},
+  ): WorktreeListEntry {
+    return {
+      path: "/repo/project.worktrees/test",
+      branchName: "feature/test",
+      pathExists: true,
+      remote: "",
+      ahead: 0,
+      uncommittedChanges: 0,
+      ...overrides,
+    };
+  }
+
+  function session(overrides: Partial<WorktreeAgent> = {}): WorktreeAgent {
+    return {
+      name: "claude",
+      pid: 9187,
+      sessionId: "theirs",
+      live: true,
+      ...overrides,
+    };
+  }
+
+  it("holds for a clean worktree with a counted zero and no session", () => {
+    expect(losesNothingOnRemove(entry())).toBe(true);
+  });
+
+  // `git status -s` lists untracked files, so one count carries both of D6's
+  // "uncommitted or untracked" clauses.
+  it("fails on uncommitted or untracked changes", () => {
+    expect(losesNothingOnRemove(entry({ uncommittedChanges: 1 }))).toBe(false);
+  });
+
+  it("fails when the change count was not taken", () => {
+    expect(losesNothingOnRemove(entry({ uncommittedChanges: undefined }))).toBe(
+      false,
+    );
+  });
+
+  it("fails on commits ahead that are not merged", () => {
+    expect(losesNothingOnRemove(entry({ ahead: 2 }))).toBe(false);
+  });
+
+  it("holds on commits ahead when the branch is merged into its base", () => {
+    expect(
+      losesNothingOnRemove(entry({ ahead: 2, mergedInto: "origin/main" })),
+    ).toBe(true);
+  });
+
+  it("fails when ahead was never counted", () => {
+    expect(
+      losesNothingOnRemove(
+        entry({ ahead: undefined, aheadUnknownReason: "no comparison base" }),
+      ),
+    ).toBe(false);
+  });
+
+  // D6 sets this apart from `isSafeToRemove`, which keeps a pushed branch on a
+  // live remote: only the new predicate lets it go, because `ahead` is 0.
+  it("holds for a pushed branch on a live remote, where isSafeToRemove does not", () => {
+    const pushed = entry({ remote: "origin/feature/test", remoteExists: true });
+    expect(isSafeToRemove(pushed)).toBe(false);
+    expect(losesNothingOnRemove(pushed)).toBe(true);
+  });
+
+  it("fails on another blocking session", () => {
+    expect(losesNothingOnRemove(entry({ agent: session() }), "mine")).toBe(
+      false,
+    );
+  });
+
+  it("fails on a session that records no id", () => {
+    expect(
+      losesNothingOnRemove(
+        entry({ agent: session({ sessionId: undefined }) }),
+        "mine",
+      ),
+    ).toBe(false);
+  });
+
+  it("fails on a session when the caller named none", () => {
+    expect(losesNothingOnRemove(entry({ agent: session() }))).toBe(false);
+  });
+
+  it("holds when the only blocking session is the caller's own", () => {
+    expect(
+      losesNothingOnRemove(
+        entry({ agent: session({ sessionId: "mine" }) }),
+        "mine",
+      ),
+    ).toBe(true);
+  });
+
+  it("holds when the other session is idle or finished", () => {
+    expect(
+      losesNothingOnRemove(
+        entry({ agent: session({ blocks: false }) }),
+        "mine",
+      ),
+    ).toBe(true);
+    expect(
+      losesNothingOnRemove(entry({ agent: session({ live: false }) }), "mine"),
+    ).toBe(true);
+  });
+
+  it("still fails on the caller's own session when work is at risk", () => {
+    expect(
+      losesNothingOnRemove(
+        entry({ agent: session({ sessionId: "mine" }), uncommittedChanges: 3 }),
+        "mine",
+      ),
+    ).toBe(false);
+  });
+});
+
 describe("gitNukeWorktreeCmd", () => {
   const branchName = "feature/test";
   // Deliberately unlike the branch name: the remove has to take the path and
@@ -751,6 +873,27 @@ describe("gitNukeWorktreeCmd", () => {
       `git worktree remove ${worktreePath} --force`,
       "git worktree prune",
       `git branch -D ${branchName}`,
+    );
+  });
+
+  // The hook removes the worktree its own process sits in; both commands then
+  // have to run from a directory that survives it.
+  it("runs both commands from the given cwd", async () => {
+    const runSpy = vi.spyOn(cli, "run").mockResolvedValue("");
+
+    await gitNukeWorktreeCmd(target, { cwd: "/repo/project" });
+
+    expect(runSpy).toHaveBeenNthCalledWith(
+      1,
+      "git",
+      ["worktree", "remove", worktreePath],
+      { cwd: "/repo/project" },
+    );
+    expect(runSpy).toHaveBeenNthCalledWith(
+      2,
+      "git",
+      ["branch", "-D", branchName],
+      { cwd: "/repo/project" },
     );
   });
 

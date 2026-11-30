@@ -40,6 +40,7 @@ const ADDED_ROUTES = [
   "/guides/rex-sessions/",
   "/commands/rename/",
   "/guides/custom-issue-provider/",
+  "/commands/claude-hook/",
 ];
 
 function toNewRoute(old: string): string {
@@ -54,7 +55,7 @@ describe("VALID_DOC_ROUTES", () => {
 
     expect(OLD_ROUTES).toHaveLength(26);
     expect(mapped).toHaveLength(26);
-    expect(expected).toHaveLength(29);
+    expect(expected).toHaveLength(30);
     expect([...VALID_DOC_ROUTES].sort()).toEqual(expected);
   });
 });

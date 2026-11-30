@@ -105,6 +105,12 @@ has not been verified against a live Rex.
 
 See [`worktree rename`](/worktree/commands/rename/#herdr-spaces-and-rex-sessions).
 
+## Can `claude --worktree` create these worktrees?
+
+Yes. Set `worktree claude-hook` as Claude Code's `WorktreeCreate` and `WorktreeRemove` hooks and `claude --worktree feature-auth` creates the branch `feature-auth` in `<repo>.worktrees/feature-auth`, with your env files copied and your install run, instead of `worktree-feature-auth` under `.claude/worktrees/`. Removal deletes a worktree only when nothing would be lost.
+
+See [`worktree claude-hook`](/worktree/commands/claude-hook/) for the settings to paste and how it differs from Claude Code's defaults.
+
 ## Does `worktree` run on Windows?
 
 It is developed and tested on macOS and Linux only. Windows is not supported.

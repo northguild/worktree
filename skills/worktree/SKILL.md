@@ -61,8 +61,8 @@ worktree branch feature/add-bulk-actions --source origin/release/1.4
 
 Creates a branch, adds a worktree under `<repo>.worktrees/feature/add-bulk-actions`,
 copies the gitignored env files from the root worktree (plus any gitignored
-file the project's `.worktree.yml` lists under `copy`, which `checkout` copies
-too), and opens the directory
+file the project's `.worktree.yml` lists under `copy` or a root
+`.worktreeinclude` matches, which `checkout` copies too), and opens the directory
 in the configured `codeEditor` — or, when `opener` is `herdr`, as a Herdr space,
 or, when it is `rex`, as a Rex session, labelled with the branch name. With
 `opener` `auto` it opens in the Herdr or Rex the command runs inside (Herdr
@@ -622,6 +622,37 @@ agent name and a Claude `--name` session keep the old branch name. The Rex relab
 Note that `--ignore-agents` now closes a live agent's space or session too, taking down the
 panes it is working in along with the directory.
 
+### Make Claude Code use these worktrees (`claude-hook`)
+
+`worktree claude-hook` is the command behind Claude Code's `WorktreeCreate` and `WorktreeRemove` hooks. It reads
+the hook's JSON from stdin, so it is not run by hand. A person pastes both hooks into `.claude/settings.json` or
+`~/.claude/settings.json`; the CLI writes no Claude settings.
+
+```json
+{
+  "hooks": {
+    "WorktreeCreate": [
+      { "hooks": [{ "type": "command", "command": "worktree claude-hook", "timeout": 1800 }] }
+    ],
+    "WorktreeRemove": [
+      { "hooks": [{ "type": "command", "command": "worktree claude-hook" }] }
+    ]
+  }
+}
+```
+
+- **Create** makes the branch `name` (no `worktree-` prefix) in `<repo>.worktrees/<name>` from `--source`, else
+  `defaultSourceBranch`, else `origin/main`; copies env, `copy` and `.worktreeinclude` files; runs the install. Stdout
+  is the real path and nothing else. An existing name is reopened. `timeout` is in seconds (default 600), so raise it
+  where an install is slow.
+- **Remove** deletes the worktree and its branch only when it holds no uncommitted changes, no commits that exist
+  nowhere else and no other agent session. Otherwise it keeps everything, says why on stderr and exits `1`; the
+  `worktree remove <branch> -f` it names discards the work. A path that is not one of this repository's worktrees
+  under `<repo>.worktrees/` is never touched.
+- Exit `0` done, `1` failed or kept, `2` bad input or an unapproved `postCreate` (run `worktree config --approve`).
+- Worktrees Claude Code keeps for subagents and workflow agents are listed and cleaned by `list`, `remove` and
+  `cleanup` like any other.
+
 ### Start worktrees from Linear agent delegations (`linear-listen`)
 
 ```bash
@@ -723,8 +754,9 @@ command stops with exit `2`: on such a user file before it does anything, on suc
 
 The file's `copy` list (relative globs such as `config/master.key`) names extra
 files for `branch` and `checkout` to copy with the env files. A path must be
-gitignored to be copied; a tracked file never is. Copied files are listed in
-`envFilesCopied`, and `branch --dry-run` copies nothing.
+gitignored to be copied; a tracked file never is. A `.worktreeinclude` at the
+repository root (`.gitignore` syntax, `!` allowed) adds the gitignored files it
+matches in the same way. Copied files are listed in `envFilesCopied`, and `branch --dry-run` copies nothing.
 
 | Key | Example value | Required for |
 |---|---|---|

@@ -18,7 +18,7 @@
   "metrics": {
     "fit.kept": 0.962,
     "refusal.quiet": 1,
-    "retrieval.mrr": 0.719,
+    "retrieval.mrr": 0.7,
     "retrieval.recallAt10": 0.888,
     "retrieval.withinK": 1,
     "vocabulary.hit": 1
@@ -33,7 +33,7 @@
     "lookup-key-branch-prefix": [null],
     "lookup-key-copy": [1],
     "lookup-key-post-create": [1],
-    "lookup-linear-issue": [1],
+    "lookup-linear-issue": [2],
     "lookup-namespace-config-file": [1],
     "lookup-namespace-default-source-branch": [1],
     "lookup-rename": [1],
