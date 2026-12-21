@@ -81,13 +81,13 @@ describe("Header.astro's inline internal-arrival script", () => {
 // #309 phase 4 (D2). Header.astro imports Starlight's virtual modules and cannot be rendered here; the built page is held
 // to these rules by `docs/scripts/audit-dist.mjs`, and this pins the source that produces them: the right group lists the
 // Dox link, named "Chat with Dox", current on /dox alone (gmt's Header.astro), and ends with the settings gear (#352, D1:
-// Dox, language select, GitHub and Discord, then the gear; the owner wants the three bars identical to GMT's).
+// Dox, language select, GitHub, Discord and Sponsor (#395), then the gear; the owner wants the three bars identical to GMT's).
 describe("Header.astro's Dox link", () => {
   const right = source.slice(
     source.indexOf('<div class="sl-flex social-icons">'),
   );
 
-  it("is the first of the right group, and the gear is the last: Dox, language select, GitHub and Discord, gear", () => {
+  it("is the first of the right group, and the gear is the last: Dox, language select, GitHub, Discord and Sponsor, gear", () => {
     const at = (needle: string) => right.indexOf(needle);
     expect(at('class="header-chip dox-link"')).toBeGreaterThan(-1);
     expect(at("dox-link")).toBeLessThan(at("<LanguageSelect"));

@@ -41,7 +41,7 @@ starlight-tabs .tab > [role="tab"] {
 
 /*
  * The Dox crystal (plan #309 D2, D5), ported from gmt's gmt-primitives.css. It is drawn on every page, in the header's and the
- * menu's "Chat with Dox" link (`.dox-link`, a `.header-chip`, so one size and one hover with the gear and the two
+ * menu's "Chat with Dox" link (`.dox-link`, a `.header-chip`, so one size and one hover with the gear and the three
  * links) and in the landing's "Ask Dox" (`.gmt-dox-cta`), and in the hive on /dox. The stylesheet that carries the hive is
  * loaded on /dox alone, so the mark's presentation is here. Every colour is `currentColor` or a token: spring where gmt
  * has cyan (the site's accent), the ice token for the sheen.
