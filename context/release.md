@@ -146,7 +146,7 @@ stable version has been published.
   `homepage` and README links point at the same host. The condition was a `docs-deploy.yml` run whose `site` job
   (and its smoke test) passed on `main`; run 41910362381 on `main` for c0cc821 (2026-11-04,
   <https://github.com/northguild/worktree/actions/runs/41910362381>) had `site` and `legacy-pages` both `success`.
-  #239 still owns the launch checks, including watching the first release's `docs` job (below).
+  #239 still owns the launch checks; watching the first release's `docs` job (below) is #244's.
 - **Tag, release, publish** — one workflow, `publish.yml`, on a push to `main` that touches `package.json`
   and moves its version (a `guard` job reads the previous version from `github.event.before`), or on a
   manual dispatch, which forces the guard open. The `publish` job, in the `release` environment with OIDC,
@@ -163,9 +163,11 @@ stable version has been published.
   serves 2.1.2. `v1.2.8` was once tagged and never released, so never published; that gap is closed
   because tag and release no longer come apart.
 - **Deploy (docs)** — `docs-deploy.yml`, called by the `docs` job of `publish.yml` after `publish` succeeds and
-  only when the version has no `-` (a prerelease does not deploy docs). The job passes no secret
-  (no `secrets: inherit` either): the `site` job runs in the `cloudflare-production` environment (below) and reads
-  `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from it. The job declares its own `contents: read`,
+  only when the version has no `-` (a prerelease does not deploy docs). The job passes `CLOUDFLARE_API_TOKEN` and
+  `CLOUDFLARE_ACCOUNT_ID` by name (not `secrets: inherit`, so `DISCORD_WEBHOOK` stays out), and `docs-deploy.yml`
+  declares both `required` under `workflow_call`. The `site` job runs in the `cloudflare-production` environment
+  (below) and the values resolve there. Passing them is not optional: a called workflow gets an environment secret
+  only when its caller passes it, and one not passed reads as an empty string with no error. The job declares its own `contents: read`,
   `pages: write` and `id-token: write`, and has no `release` environment, so its OIDC token cannot be exchanged for
   an npm credential. The called workflow builds the release commit, the one `v<version>` tags. It is skipped when
   `publish` is. It can also be run by hand (`workflow_dispatch`), from `main` only: `site` carries
@@ -174,9 +176,14 @@ stable version has been published.
   script, on the Route `northguild.dev/worktree*`), then runs `docs/scripts/deploy-smoke.mjs` against the live URL
   (routes, and the three header rows), retrying for route propagation. `legacy-pages` runs only after `site` is green and publishes the generated
   `docs/legacy/` bundle to GitHub Pages: `schema/v1.json` plus a redirect stub per old route. The old Pages site is
-  that bundle and nothing else. **Seen green in this shape once, from a push**: run 41910362381 on `main`
-  (2026-11-04, c0cc821), `site` and `legacy-pages` both `success`. **Never yet run from `publish.yml`**: the
-  first release after this lands is the first `docs` job, and #239 owns watching it.
+  that bundle and nothing else. **Green from a release once, before #253**: the 3.0.0 Publish run 42384513878
+  (2026-11-07, 8188c10), `docs / site` and `docs / legacy-pages` both `success`, with this same caller wiring reading
+  the then-repository secrets. #253 (#334) moved the secrets into the environment and dropped the `docs` job's
+  `secrets:` block with them, so the 3.1.0, 3.1.1 and 3.2.0 releases' `docs / site` failed at *Deploy the Worker*,
+  wrangler asking for `CLOUDFLARE_API_TOKEN`. **Do not recover those three with "Re-run failed jobs"**: a re-run
+  replays the run's own workflow file, which passes no secret. **The environment-backed shape is green only from a
+  manual dispatch**, run 50860030642 (2026-12-21), `site` and `legacy-pages` both `success`. The next stable
+  release is its first run from a release, and #244 owns watching it.
   **Recovery:** "Re-run failed jobs" on the same Publish run (`gh run rerun <run-id> --failed`), within 30 days
   of it. Only what failed runs again (`site`, `legacy-pages` or both), with the run's own `GITHUB_SHA` and
   `GITHUB_REF`: it rebuilds the release commit, the `github-pages` rule still sees `main`, and `publish` and
@@ -206,13 +213,12 @@ deployment-branch policy does not admit is refused before any step runs.
 
 **Settings an admin makes, none of which a workflow file can:** the environment's *Deployment branches and tags*
 is *Selected branches and tags* with `main` only; `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are
-**environment** secrets; the repository-level copies are deleted. `publish.yml`'s `docs` job passes no secret, so
-nothing reads those copies. **Order matters:** create the environment, set the policy and add both secrets
+**environment** secrets; the repository-level copies are deleted. `publish.yml`'s `docs` job passes the two by
+name, and they resolve to the environment's values in the `site` job, so nothing reads a repository copy. **Order matters:** create the environment, set the policy and add both secrets
 *before* the change that names it merges, and delete the repository copies after. A workflow naming an environment
-that does not exist makes GitHub create it with no policy and no secrets. Then the release's docs deploy fails for
-want of a credential, because a called workflow sees no repository secret it is not passed. The Worker deploy and a
-manual docs deploy still succeed, unprotected, on the repository secrets until those are deleted, so nothing goes
-red. **Until the repository copies are deleted, #253 is not fixed**: any branch's workflow that names no
+that does not exist makes GitHub create it with no policy and no secrets. The Worker deploy, a manual docs deploy
+and the release's docs deploy (whose `docs` job passes the two by name, which then resolve to the repository
+copies) all still succeed, unprotected, on the repository secrets until those are deleted, so nothing goes red. **Until the repository copies are deleted, #253 is not fixed**: any branch's workflow that names no
 environment can still read them. **Verify** with `gh api repos/northguild/worktree/environments/cloudflare-production`
 (`deployment_branch_policy` must be a custom policy, not `null`), with `gh api
 repos/northguild/worktree/environments/cloudflare-production/deployment-branch-policies` (exactly one entry: `main`,
