@@ -209,6 +209,10 @@ jobs:
   # run's sha and ref, so it rebuilds the release commit and `publish` and `notify` do not repeat. Past 30 days,
   # "Run workflow" on docs-deploy.yml, from main, deploys main's head at that time. A calling job cannot set
   # `timeout-minutes`; the called jobs set their own.
+  # The two Cloudflare secrets are passed by name, not with `secrets: inherit`, so the deploy never sees
+  # DISCORD_WEBHOOK. They exist only in the `cloudflare-production` environment: a called workflow receives an
+  # environment secret only when its caller passes it, and the `site` job, which names that environment, resolves
+  # them there. Unpassed, they read as empty strings and wrangler stops for want of a token.
   docs:
     needs: publish
     if: needs.publish.outputs.prerelease == 'false'
@@ -217,3 +221,6 @@ jobs:
       pages: write # legacy-pages deploys to GitHub Pages
       id-token: write # actions/deploy-pages (OIDC)
     uses: ./.github/workflows/docs-deploy.yml
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
