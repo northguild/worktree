@@ -106,6 +106,53 @@ describe("Header.astro's Dox link", () => {
   });
 });
 
+// #395: the Sponsor heart. SocialIcons.astro cannot be rendered here either, so its source is read; the built link is held
+// to the same rules as GitHub's and Discord's by the audit (new tab, `rel=noopener`, "(opens in a new tab)" in its name,
+// after Discord and before the gear). The expected values are the issue's: right of Discord, to
+// https://opencollective.com/northguild, a new tab, a "Sponsor" tooltip, Discord's size and style.
+describe("SocialIcons.astro's Sponsor heart", () => {
+  const icons = readFileSync(
+    new URL("./SocialIcons.astro", import.meta.url),
+    "utf8",
+  );
+  const at = (needle: string) => icons.indexOf(needle);
+
+  it("comes directly after Discord, the last of the links", () => {
+    expect(at('label: "NorthGuild on Discord"')).toBeGreaterThan(-1);
+    expect(at('label: "Sponsor NorthGuild"')).toBeGreaterThan(
+      at('label: "NorthGuild on Discord"'),
+    );
+    expect(icons.slice(at('label: "Sponsor NorthGuild"'))).toMatch(
+      /^label: "Sponsor NorthGuild",[^}]*\},\n\];/,
+    );
+  });
+
+  it("goes to NorthGuild's Open Collective page with a Sponsor tooltip and a filled heart", () => {
+    const entry = icons.slice(
+      at('label: "Sponsor NorthGuild"'),
+      icons.indexOf("];"),
+    );
+    expect(entry).toContain('href: "https://opencollective.com/northguild"');
+    expect(entry).toContain('title: "Sponsor"');
+    expect(entry).toContain(
+      'path: "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"',
+    );
+  });
+
+  it("is rendered by the one template the other links use: the chip, a new tab, the new-tab name, the tooltip", () => {
+    const template = icons.slice(icons.lastIndexOf("---"));
+    expect(template.match(/<a\b/g)).toHaveLength(1);
+    expect(template).toContain('class="header-chip"');
+    expect(template).toContain('target="_blank"');
+    expect(template).toContain('rel="noopener noreferrer"');
+    expect(template).toContain(
+      "aria-label={`${link.label} (opens in a new tab)`}",
+    );
+    expect(template).toContain("title={link.title}");
+    expect(template).toContain('viewBox="0 0 24 24"');
+  });
+});
+
 // Phase 12 (Baldur, PR #354, Header.astro:84): the gear shows at every width, as GMT's does. The component cannot be
 // rendered here, so the source is read: the expected structure is the review's, and the rendered result is checked by
 // the audit (the gear is in no element hidden below md) and by the browser pass at 375px.
