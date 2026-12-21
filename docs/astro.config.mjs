@@ -103,17 +103,17 @@ export default defineConfig({
         "./src/styles/search.css",
       ],
       components: {
-        // The product header (D17): SiteTitle is "mark NorthGuild / worktree" (two links); SocialIcons is the GitHub and
-        // Discord pair. Header.astro renders both, and the mobile menu renders SocialIcons again.
+        // The product header (D17): SiteTitle is "mark NorthGuild / worktree" (two links); SocialIcons is the GitHub,
+        // Discord and Sponsor links. Header.astro renders both, and the mobile menu renders SocialIcons again.
         SiteTitle: "./src/components/SiteTitle.astro",
         SocialIcons: "./src/components/SocialIcons.astro",
         // The provider sets `data-theme` before first paint by GMT's rule (#266 D3, #352 D4). It is needed: Starlight's
         // updates a <select>, and there is none. There is no ThemeSelect override since #352: the theme control is the
         // "Dark theme" switch in the settings gear's panel (SettingsControl.astro), which Header.astro renders.
         ThemeProvider: "./src/components/ThemeProvider.astro",
-        // The header's right group reads Dox, language select, GitHub, Discord, settings gear (#352, D1); Starlight's puts GitHub first.
+        // The header's right group reads Dox, language select, GitHub, Discord, Sponsor, settings gear (#352 D1, #395); Starlight's puts GitHub first.
         Header: "./src/components/Header.astro",
-        // The mobile menu repeats the header's "Chat with Dox" link before the social icons (#309 D2): below 50rem the bar shows only the gear, and Dox, GitHub and Discord stay in the mobile menu.
+        // The mobile menu repeats the header's "Chat with Dox" link before the social icons (#309 D2): below 50rem the bar shows only the gear, and Dox, GitHub, Discord and Sponsor stay in the mobile menu.
         MobileMenuFooter: "./src/components/MobileMenuFooter.astro",
         Footer: "./src/components/Footer.astro",
         Head: "./src/components/Head.astro",

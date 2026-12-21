@@ -81,13 +81,13 @@ describe("Header.astro's inline internal-arrival script", () => {
 // #309 phase 4 (D2). Header.astro imports Starlight's virtual modules and cannot be rendered here; the built page is held
 // to these rules by `docs/scripts/audit-dist.mjs`, and this pins the source that produces them: the right group lists the
 // Dox link, named "Chat with Dox", current on /dox alone (gmt's Header.astro), and ends with the settings gear (#352, D1:
-// Dox, language select, GitHub and Discord, then the gear; the owner wants the three bars identical to GMT's).
+// Dox, language select, GitHub, Discord and Sponsor (#395), then the gear; the owner wants the three bars identical to GMT's).
 describe("Header.astro's Dox link", () => {
   const right = source.slice(
     source.indexOf('<div class="sl-flex social-icons">'),
   );
 
-  it("is the first of the right group, and the gear is the last: Dox, language select, GitHub and Discord, gear", () => {
+  it("is the first of the right group, and the gear is the last: Dox, language select, GitHub, Discord and Sponsor, gear", () => {
     const at = (needle: string) => right.indexOf(needle);
     expect(at('class="header-chip dox-link"')).toBeGreaterThan(-1);
     expect(at("dox-link")).toBeLessThan(at("<LanguageSelect"));
@@ -103,6 +103,53 @@ describe("Header.astro's Dox link", () => {
 
   it("is the current page only on /dox", () => {
     expect(right).toContain('aria-current={onDox ? "page" : undefined}');
+  });
+});
+
+// #395: the Sponsor heart. SocialIcons.astro cannot be rendered here either, so its source is read; the built link is held
+// to the same rules as GitHub's and Discord's by the audit (new tab, `rel=noopener`, "(opens in a new tab)" in its name,
+// after Discord and before the gear). The expected values are the issue's: right of Discord, to
+// https://opencollective.com/northguild, a new tab, a "Sponsor" tooltip, Discord's size and style.
+describe("SocialIcons.astro's Sponsor heart", () => {
+  const icons = readFileSync(
+    new URL("./SocialIcons.astro", import.meta.url),
+    "utf8",
+  );
+  const at = (needle: string) => icons.indexOf(needle);
+
+  it("comes directly after Discord, the last of the links", () => {
+    expect(at('label: "NorthGuild on Discord"')).toBeGreaterThan(-1);
+    expect(at('label: "Sponsor NorthGuild"')).toBeGreaterThan(
+      at('label: "NorthGuild on Discord"'),
+    );
+    expect(icons.slice(at('label: "Sponsor NorthGuild"'))).toMatch(
+      /^label: "Sponsor NorthGuild",[^}]*\},\n\];/,
+    );
+  });
+
+  it("goes to NorthGuild's Open Collective page with a Sponsor tooltip and a filled heart", () => {
+    const entry = icons.slice(
+      at('label: "Sponsor NorthGuild"'),
+      icons.indexOf("];"),
+    );
+    expect(entry).toContain('href: "https://opencollective.com/northguild"');
+    expect(entry).toContain('title: "Sponsor"');
+    expect(entry).toContain(
+      'path: "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"',
+    );
+  });
+
+  it("is rendered by the one template the other links use: the chip, a new tab, the new-tab name, the tooltip", () => {
+    const template = icons.slice(icons.lastIndexOf("---"));
+    expect(template.match(/<a\b/g)).toHaveLength(1);
+    expect(template).toContain('class="header-chip"');
+    expect(template).toContain('target="_blank"');
+    expect(template).toContain('rel="noopener noreferrer"');
+    expect(template).toContain(
+      "aria-label={`${link.label} (opens in a new tab)`}",
+    );
+    expect(template).toContain("title={link.title}");
+    expect(template).toContain('viewBox="0 0 24 24"');
   });
 });
 

@@ -27,7 +27,7 @@
  *
  * Also (phase 13, the product header and the spring theme): every page's header has the two NorthGuild links of D17 (the
  * mark and "NorthGuild" to https://northguild.dev/, "worktree" to /worktree/), each named by its own visible text, and the
- * GitHub and Discord icon links, each opening in a new tab and saying so in its name; every `<svg>` is either hidden from
+ * GitHub, Discord and Sponsor icon links (#395 added Sponsor), each opening in a new tab and saying so in its name; every `<svg>` is either hidden from
  * assistive technology or named (a decorative graphic is never announced); `404.html` speaks git (`fatal: ...`); and no
  * cyan reaches a rule or file the site uses (see `cyanFindings`: the `--gmt-cyan*` variables and their literal colours
  * from the vendored tokens, in the built CSS, the HTML and the scripts).
@@ -68,8 +68,8 @@
  * stylesheet hides them under `html:not([data-aura])`; the one inline script that sets `data-aura` is on the landing and on no
  * other page, so the controls show on the landing alone.
  *
- * Also (#352, D1): in every page's and the 404's `<header>` the right group reads Dox, GitHub, Discord, then the gear, and
- * (phase 12) the gear is in no element hidden below `md` (`sl-hidden`, `hidden`, `display: none`): it shows at every width.
+ * Also (#352, D1): in every page's and the 404's `<header>` the right group reads Dox, GitHub, Discord, Sponsor (#395), then
+ * the gear, and (phase 12) the gear is in no element hidden below `md` (`sl-hidden`, `hidden`, `display: none`): it shows at every width.
  * (Phase 13) In the built CSS, the rule that hides the right group's other chips below 50rem exists and excludes
  * `:not([data-settings-control])`, and no rule hides the gear; and every page's inline script after the controls sets Mute's
  * `aria-pressed` from `data-sound` and the Dark theme switch's `checked` from `data-theme`.
@@ -82,9 +82,9 @@
  * scoped to `[data-landing-entrance]` and gated by `:not([data-entrance-off])`, with no `forwards` or `both` fill; the
  * keyframes animate only opacity, transform and color; and the fade never targets `.wordmark`, `.title-wrapper` or
  * `header-chip`, and on search only `site-search > button[data-open-modal]`. (#352, D16) The Dox link has a fade and a
- * colour pass, the settings gear a colour pass and no fade, GitHub and Discord a colour pass, the colour pass starts
+ * colour pass, the settings gear a colour pass and no fade, GitHub, Discord and Sponsor a colour pass, the colour pass starts
  * after the Dox fade has ended, every chip starts from northguild.dev's grey (`--gmt-ice-dim`), and the passes' delays
- * rise in the order Dox < GitHub < Discord < gear.
+ * rise in the order Dox < GitHub < Discord < Sponsor < gear.
  *
  * Also (plan 287, D5): every file under `_astro/` has a hash of five or more characters in its name, because
  * `docs/deploy/_headers` serves that folder `immutable` for a year.
@@ -485,9 +485,11 @@ const NORTHGUILD_HREF = "https://northguild.dev/";
 const PRODUCT_HREF = "/worktree/";
 // The community links of northguild.dev's Header.astro at ade22a5, GitHub going to this project's repository (#350),
 // and the wording the header must use for a link that opens a new tab ("(opens in a new tab)", the same as northguild.dev).
+// #395 added the Sponsor heart after Discord, to NorthGuild's Open Collective page (northguild.dev's, at a6b9e96).
 const COMMUNITY_LINKS = Object.freeze([
   { href: "https://github.com/northguild/worktree", names: "GitHub" },
   { href: "https://discord.gg/TdvQdP3t5a", names: "Discord" },
+  { href: "https://opencollective.com/northguild", names: "Sponsor" },
 ]);
 const NEW_TAB_WORDING = "(opens in a new tab)";
 // The northguild organisation's GitHub avatar, at any size (phase 15: one logo, the header's).
@@ -621,7 +623,8 @@ function auditHeader(html, where, { onDox = false } = {}) {
       fail(`the ${names} link has no rel="noopener"`);
   }
 
-  // #352, D1: the reading and keyboard order is Dox, GitHub, Discord, then the settings gear, last in the right group.
+  // #352, D1: the reading and keyboard order is Dox, GitHub, Discord, Sponsor (#395), then the settings gear, last in the
+  // right group.
   // The gear is the header's one `<button>` named "Settings"; it opens a native popover, so it needs a `popovertarget`,
   // and that must name a `[popover]` that is on the page.
   const githubAt = links.find(
@@ -629,6 +632,9 @@ function auditHeader(html, where, { onDox = false } = {}) {
   )?.at;
   const discordAt = links.find(
     (l) => l.attrs.href === COMMUNITY_LINKS[1].href,
+  )?.at;
+  const sponsorAt = links.find(
+    (l) => l.attrs.href === COMMUNITY_LINKS[2].href,
   )?.at;
   const gears = [...header.matchAll(/<button\b([^>]*)>/g)]
     .map((m) => ({ at: m.index, attrs: attributes(m[1]) }))
@@ -657,10 +663,11 @@ function auditHeader(html, where, { onDox = false } = {}) {
       );
     if (
       (githubAt !== undefined && gear.at < githubAt) ||
-      (discordAt !== undefined && gear.at < discordAt)
+      (discordAt !== undefined && gear.at < discordAt) ||
+      (sponsorAt !== undefined && gear.at < sponsorAt)
     )
       fail(
-        `the "${SETTINGS_NAME}" gear comes before GitHub or Discord, expected it last in the right group`,
+        `the "${SETTINGS_NAME}" gear comes before GitHub, Discord or Sponsor, expected it last in the right group`,
       );
   }
   // #352 phase 12: the gear is the only control that shows below md, so none of its ancestors may be the element Starlight
@@ -669,7 +676,7 @@ function auditHeader(html, where, { onDox = false } = {}) {
     fail(
       `the "${SETTINGS_NAME}" gear is inside an element hidden below md, expected it in the bar at every width`,
     );
-  // #309 phase 4, D2: Dox first in the right group, so ahead of GitHub, Discord and the gear.
+  // #309 phase 4, D2: Dox first in the right group, so ahead of GitHub, Discord, Sponsor and the gear.
   const doxLinks = links.filter((l) => l.attrs.href === DOX_HREF);
   if (doxLinks.length !== 1)
     fail(`${doxLinks.length} links to ${DOX_HREF}, expected exactly 1`);
@@ -695,12 +702,18 @@ function auditHeader(html, where, { onDox = false } = {}) {
   }
   if (githubAt !== undefined && discordAt !== undefined && githubAt > discordAt)
     fail("the GitHub link comes after the Discord link, expected it before");
+  if (
+    discordAt !== undefined &&
+    sponsorAt !== undefined &&
+    discordAt > sponsorAt
+  )
+    fail("the Sponsor link comes before the Discord link, expected it after");
   return failures;
 }
 
 /**
  * The mobile menu (Starlight's `mobile-preferences`, on the pages with a sidebar) repeats the Dox link before the social
- * icons, because below 50rem the header shows only the gear and Dox, GitHub and Discord are left to the menu (gmt's MobileMenuFooter.astro). Every one of
+ * icons, because below 50rem the header shows only the gear and Dox, GitHub, Discord and Sponsor are left to the menu (gmt's MobileMenuFooter.astro). Every one of
  * the 30 pages but the landing has a sidebar, so the caller says where a menu must be (`required`) and a page there with
  * none fails: a probe that stopped matching the build would otherwise skip the rule on every page and pass. The class is
  * matched as a token, not as the start of the attribute. The landing, the 404 and /dox/ have no menu to check.
@@ -1404,21 +1417,31 @@ export function seconds(expression, properties) {
 
 /**
  * Which chip of the right group a rule's selector names, in the built CSS: the Dox link (`.dox-link`), the gear
- * (`.settings-toggle`), Discord (the chip after GitHub, `...:not(.dox-link)+a.header-chip`) or GitHub (the other chips
- * that are not Dox). Undefined for anything else.
+ * (`.settings-toggle`), or a link counted by the chips after the first that is not Dox (`...:not(.dox-link)`): none is
+ * GitHub, one (`+a.header-chip`) is Discord, two is Sponsor (#395). Undefined for anything else.
  */
 function chipRole(selector) {
   const sel = selector.replace(/\s+/g, "");
   if (sel.includes(".settings-toggle")) return "the settings gear";
   if (sel.includes(".dox-link") && !sel.includes(":not(.dox-link)"))
     return "the Dox link";
-  if (sel.includes("header-chip") && sel.includes(":not(.dox-link)"))
-    return /\)[+~]/.test(sel) ? "Discord" : "GitHub";
+  if (sel.includes("header-chip") && sel.includes(":not(.dox-link)")) {
+    const after = sel.slice(sel.indexOf(":not(.dox-link)"));
+    return ["GitHub", "Discord", "Sponsor"][
+      (after.match(/[+~]/g) ?? []).length
+    ];
+  }
   return undefined;
 }
 
-/** The colour pass's order (#352, D16): the order the chips stand in. */
-const CHIP_ORDER = ["the Dox link", "GitHub", "Discord", "the settings gear"];
+/** The colour pass's order (#352, D16; #395 added Sponsor): the order the chips stand in. */
+const CHIP_ORDER = [
+  "the Dox link",
+  "GitHub",
+  "Discord",
+  "Sponsor",
+  "the settings gear",
+];
 
 /**
  * An entrance animation's parts: each `header-entrance-*` animation in the shorthand, with its duration and delay
@@ -1440,10 +1463,10 @@ function entranceAnimations(value) {
 }
 
 /**
- * The landing header's chips (#352, D16): the Dox link fades and takes the colour pass; GitHub, Discord and the gear take the
+ * The landing header's chips (#352, D16): the Dox link fades and takes the colour pass; GitHub, Discord, Sponsor and the gear take the
  * colour pass and do not fade (they are northguild.dev's); the pass starts once the Dox fade has ended; every chip starts
  * from northguild.dev's resting grey (the `header-entrance-ink` keyframe's first frame, `--gmt-ice-dim`, held by the
- * `backwards` fill); and the pass's delays rise Dox < GitHub < Discord < gear, the order the chips stand in.
+ * `backwards` fill); and the pass's delays rise Dox < GitHub < Discord < Sponsor < gear, the order the chips stand in.
  */
 function chipFindings(chips, properties, inkKeyframe) {
   const findings = [];
@@ -1470,7 +1493,7 @@ function chipFindings(chips, properties, inkKeyframe) {
     );
     if (!ordered)
       findings.push(
-        `the colour pass's delays are not in the order Dox < GitHub < Discord < gear (${CHIP_ORDER.map((role, k) => `${role} ${delays[k]}s`).join(", ")})`,
+        `the colour pass's delays are not in the order Dox < GitHub < Discord < Sponsor < gear (${CHIP_ORDER.map((role, k) => `${role} ${delays[k]}s`).join(", ")})`,
       );
   }
   const dox = chips.get("the Dox link");
@@ -1557,7 +1580,7 @@ export async function entranceCssFindings(dist) {
               `${where} keeps an end state (forwards/both), expected backwards`,
             );
           if (value.includes("header-entrance-fade")) {
-            // The shield and wordmark are static, GitHub and Discord do not fade, and the search fade is the open
+            // The shield and wordmark are static, GitHub, Discord and Sponsor do not fade, and the search fade is the open
             // button alone (the dialog inside <site-search> holds buttons that would replay each time it opens).
             if (/\.wordmark|\.title-wrapper|header-chip/.test(selector))
               findings.push(

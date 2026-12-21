@@ -375,13 +375,13 @@ export const PAIRS = [
   shape("focus ring on the header", "var(--gmt-spring-ink)", HEADER),
   shape("focus ring in the chat", "var(--gmt-spring-ink)", CHAT),
   shape(
-    "header: GitHub and Discord icons",
+    "header: GitHub, Discord and Sponsor icons",
     "var(--sl-color-text-accent)",
     HEADER,
   ),
-  // The settings gear's icon (#352, D1) is the same chip as the two links above: `.header-chip` in custom.css.
+  // The settings gear's icon (#352, D1) is the same chip as the three links above: `.header-chip` in custom.css.
   shape("header: settings gear icon", "var(--sl-color-text-accent)", HEADER),
-  // The landing entrance's colour pass (#266, D8; #352, D16) starts every chip (Dox, GitHub, Discord, the gear) in northguild.dev's
+  // The landing entrance's colour pass (#266, D8; #352, D16) starts every chip (Dox, GitHub, Discord, Sponsor, the gear) in northguild.dev's
   // resting icon colour, --gmt-ice-dim (custom.css, "The landing header's entrance"); that is what shows for the first second.
   shape(
     "header: icons at the start of the colour pass",
