@@ -18,7 +18,8 @@ export const NAMESPACE_BOOST = 1.5;
 export const SEARCH_LIMIT = 15;
 
 // A question is full of words that appear in nearly every chunk ("a", "the", "what", "do", "for"). Left in, they turn
-// MiniSearch's OR combination into "any word overlaps".
+// MiniSearch's OR combination into "any word overlaps". "about" is one of them ("tell me about", "a story about"); left
+// in, it matched every such question to the About page's title (#398).
 const STOPWORDS = new Set([
   "a",
   "an",
@@ -50,6 +51,7 @@ const STOPWORDS = new Set([
   "it",
   "this",
   "that",
+  "about",
 ]);
 
 // An identifier is also split into its camelCase words (gmt's reasoning, kept): `branchPrefix` is one token to the

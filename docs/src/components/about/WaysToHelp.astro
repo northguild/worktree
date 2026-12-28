@@ -1,0 +1,88 @@
+---
+/**
+ * "Other ways to help" (#398): three panels side by side, narrowing to one column. Stars (one button per project, `STAR`
+ * in about.ts), a share button, and the Discord invite (`DISCORD`, the header's too).
+ *
+ * The share button opens the device's share sheet for northguild.dev, or copies the link where there is none and says
+ * "Link copied"; where the clipboard is not there either, it shows the link to copy by hand. A reader who closes the
+ * sheet gets no message. Without a script the button does nothing, so the link is written out in a `<noscript>` too.
+ */
+import { DISCORD, STAR } from "../../lib/about";
+import AboutLink from "./AboutLink.astro";
+import "./about.css";
+---
+
+<div class="not-content about-grid">
+  <div class="gmt-glass about-panel">
+    <h3>Star us on GitHub</h3>
+    <p>
+      We are two people building this in the open. A star helps us get noticed.
+    </p>
+    <p class="about-actions">
+      {
+        STAR.map((project) => (
+          <AboutLink class="gmt-button gmt-sonar-focus" href={project.githubHref} about="on GitHub">
+            Star {project.name}
+          </AboutLink>
+        ))
+      }
+    </p>
+  </div>
+  <div class="gmt-glass about-panel">
+    <h3>Tell a friend</h3>
+    <p>Know someone who works with dates and times, or with git worktrees? Send them our way.</p>
+    <p class="about-actions">
+      <button class="gmt-button gmt-sonar-focus" type="button" data-share="https://northguild.dev/">
+        Share NorthGuild
+      </button>
+      <span class="about-share-status" role="status"></span>
+      <noscript>
+        <AboutLink href="https://northguild.dev/">https://northguild.dev/</AboutLink>
+      </noscript>
+    </p>
+  </div>
+  <div class="gmt-glass about-panel">
+    <h3>Join our Discord</h3>
+    <p>Ask questions, tell us what you are building, and hear about new releases first.</p>
+    <p class="about-actions">
+      <AboutLink class="gmt-button gmt-sonar-focus" href={DISCORD} about="NorthGuild">Join the Discord</AboutLink>
+    </p>
+  </div>
+</div>
+
+<script>
+  // Shares the site through the device's own share sheet, or copies the link where there is none.
+  const button = document.querySelector<HTMLButtonElement>("[data-share]");
+  const url = button?.dataset.share;
+  const status = button?.parentElement?.querySelector(".about-share-status");
+  function show(text: string): void {
+    if (status) status.textContent = text;
+  }
+  button?.addEventListener("click", async () => {
+    if (!url) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "NorthGuild", url });
+        return;
+      } catch (error) {
+        // A reader who closes the sheet gets no message; any other refusal falls through to the copy.
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+    // No clipboard on an insecure origin or in some webviews: the link is shown instead.
+    try {
+      if (!navigator.clipboard) throw new Error("no clipboard");
+      await navigator.clipboard.writeText(url);
+      show("Link copied");
+    } catch {
+      show(url);
+    }
+  });
+</script>
+
+<style>
+  .about-share-status {
+    color: var(--gmt-ice-dim);
+    overflow-wrap: anywhere;
+  }
+</style>

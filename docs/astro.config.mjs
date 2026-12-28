@@ -1,9 +1,11 @@
 import { fileURLToPath } from "node:url";
+import { satteri } from "@astrojs/markdown-satteri";
 import react from "@astrojs/react";
 import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
+import { headingIdPlugin } from "./src/lib/heading-id-plugin.ts";
 import { versionOgImages } from "./src/lib/og-image-version.ts";
 import { sitemapLastmod } from "./src/lib/sitemap-lastmod.ts";
 
@@ -17,6 +19,8 @@ export default defineConfig({
   base: "/worktree",
   trailingSlash: "always",
   build: { format: "directory" },
+  // The `{/* heading-id: ... */}` comment above a heading sets its id (about.mdx keeps `support-us`, never `sponsor-us`).
+  markdown: { processor: satteri({ hastPlugins: [headingIdPlugin] }) },
   integrations: [
     // Before starlight(): hooks run in list order, so everything after reads the pages with the `?v=` hashes (plan #286 D5).
     versionOgImages(),
@@ -91,6 +95,8 @@ export default defineConfig({
         },
         { label: "FAQ", slug: "faq" },
         { label: "Changelog", slug: "changelog" },
+        // The heart in the header opens it (#398).
+        { label: "About and sponsor", slug: "about" },
       ],
       // Tailwind here serves the chat's utility classes only; preflight is left out of globals.css.
       customCss: [
@@ -103,17 +109,17 @@ export default defineConfig({
         "./src/styles/search.css",
       ],
       components: {
-        // The product header (D17): SiteTitle is "mark NorthGuild / worktree" (two links); SocialIcons is the GitHub,
-        // Discord and Sponsor links. Header.astro renders both, and the mobile menu renders SocialIcons again.
+        // The product header (D17): SiteTitle is "mark NorthGuild / worktree" (two links); SocialIcons is the heart,
+        // GitHub and Discord links. Header.astro renders both, and the mobile menu renders SocialIcons again.
         SiteTitle: "./src/components/SiteTitle.astro",
         SocialIcons: "./src/components/SocialIcons.astro",
         // The provider sets `data-theme` before first paint by GMT's rule (#266 D3, #352 D4). It is needed: Starlight's
         // updates a <select>, and there is none. There is no ThemeSelect override since #352: the theme control is the
         // "Dark theme" switch in the settings gear's panel (SettingsControl.astro), which Header.astro renders.
         ThemeProvider: "./src/components/ThemeProvider.astro",
-        // The header's right group reads Dox, language select, GitHub, Discord, Sponsor, settings gear (#352 D1, #395); Starlight's puts GitHub first.
+        // The header's right group reads Dox, language select, the heart (About), GitHub, Discord, settings gear (#352 D1, #398); Starlight's puts GitHub first.
         Header: "./src/components/Header.astro",
-        // The mobile menu repeats the header's "Chat with Dox" link before the social icons (#309 D2): below 50rem the bar shows only the gear, and Dox, GitHub, Discord and Sponsor stay in the mobile menu.
+        // The mobile menu repeats the header's "Chat with Dox" link before the social icons (#309 D2): below 50rem the bar shows only the gear, and Dox, the heart, GitHub and Discord stay in the mobile menu.
         MobileMenuFooter: "./src/components/MobileMenuFooter.astro",
         Footer: "./src/components/Footer.astro",
         Head: "./src/components/Head.astro",

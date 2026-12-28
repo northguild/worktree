@@ -76,7 +76,7 @@ useChat folds the events into messages and hands the custom ones to onCustomEven
 On the page, the pieces are:
 
 - **Opening it.** The chat is a page, `/worktree/dox/` (see *The Dox page*), and every way in is a plain link, so no other page
-  loads chat code. The header's right group reads Dox, GitHub, Discord, Sponsor, the settings gear: the first is the "Chat with Dox" crystal
+  loads chat code. The header's right group reads Dox, the heart (About), GitHub, Discord, the settings gear: the first is the "Chat with Dox" crystal
   (`components/Header.astro`), a link named "Chat with Dox" that carries `aria-current="page"` on `/dox/`, and the mobile menu
   (`components/MobileMenuFooter.astro`, on the pages with a sidebar) repeats it before the social icons, because the header's
   group is hidden on a phone. The landing's "Ask Dox" is a link too (*The landing hero*). There is no launcher button, bubble,
@@ -100,7 +100,7 @@ On the page, the pieces are:
 - **Brains and progress.** The Worker tries Workers AI's Gemma 4 26B and GLM 4.7 Flash first, then Gemini's three models, and
   skips one that is busy, slow or out for the day before any text streams. Each step is a `dox-progress` event, and
   `useDocsChat` (`progress`) hands the last to the waiting turn, which shows it in place of "Searching docs…". The trace's
-  summary names the brain that answered: "Searched 232 chunks → 8 matched · GLM 4.7 Flash". How the walk works, and what the
+  summary names the brain that answered: "Searched 233 chunks → 8 matched · GLM 4.7 Flash". How the walk works, and what the
   Worker needs for it, is in [worker/README.md](worker/README.md#brains).
 - **The usage ledger.** The Worker keeps a best-effort count of what is spent today in a Workers KV namespace,
   `DOX_USAGE` (`worker/usage.ts`). It is advisory: it picks a brain that probably has room and feeds the badge, and the
@@ -140,7 +140,7 @@ uses one), and cuts each page at its `##` headings (a heading inside a code fenc
 **chunk**: its heading and body, the page's route, and the page's *section* (`commands`, `guides`, or `general` for the
 pages at the root: `routeNamespace` in `src/chat/lib/page-context.ts`). The text before the first heading, with the page's
 title and description, is a chunk of its own. A chunk's route is the page's, never a `#fragment`: the route is what the
-model may link. Today that is 30 pages and 232 chunks.
+model may link. Today that is 31 pages and 233 chunks.
 
 #### 2. Agent Skill (`skills/worktree/SKILL.md`)
 
@@ -186,9 +186,9 @@ The Worker writes what it retrieved into the stream as an AG-UI `CUSTOM` event n
 `RUN_STARTED` and again just before `RUN_FINISHED` (not on a failed run). It carries counts, chunk titles, the pages
 and timings, never prompt text: `{ totalChunks, retrievedCount, chunkTitles, chunkUrls, timings }`. The second write
 adds `firstToken` and `total`. `useDocsChat` reads it with `useChat`'s `onCustomEvent`, keeps the latest per question
-(`traces`, not saved with the transcript) and `RetrievalTrace` shows it in the answer's card: collapsed, "Searched 232
+(`traces`, not saved with the transcript) and `RetrievalTrace` shows it in the answer's card: collapsed, "Searched 233
 chunks → 8 matched"; open, the chunk titles and the stage timings, or "Nothing in the corpus matched this question."
-The empty page's status line, "Dox // 30 pages · 232 sections indexed", reads the counts `build-context.mjs` writes into
+The empty page's status line, "Dox // 31 pages · 233 sections indexed", reads the counts `build-context.mjs` writes into
 `docs-routes.generated.ts`.
 
 #### Regenerating the context
@@ -272,15 +272,15 @@ If gmt adopts the same accent it moves into `@northguild/theme`, and these overr
 ### The header, the sidebar and the page details
 
 - **Header.** `src/components/Header.astro` overrides Starlight's `Header` (copied from Starlight 0.42.8, with the right group from GMT's `apps/dox`, commit `b15b3899`):
-  the right group is the "Chat with Dox" crystal (see *Opening it*), the language select (which renders nothing on this one-locale site), GitHub, Discord, Sponsor (a heart, to NorthGuild's Open Collective page, #395), then the settings gear, as five controls of one size in one row with one gap and no divider,
+  the right group is the "Chat with Dox" crystal (see *Opening it*), the language select (which renders nothing on this one-locale site), the heart (to this site's About page, #398), GitHub, Discord, then the settings gear, as five controls of one size in one row with one gap and no divider,
   and `scripts/audit-dist.mjs` fails a page whose header orders them otherwise, or holds anything but exactly one `button` named "Settings" with a `popovertarget` (#352). The three direct children of `.header` (title, search, right group) keep their order, because `theme.css` selects them by position.
   The components it renders (`SiteTitle`, `SocialIcons`) are overridden too, and so is `ThemeProvider`, which Starlight's `Page.astro` loads in the head: its script stays inline so the theme is set before first paint, and its `updatePickers` is a no-op that Starlight may still call. There is no `ThemeSelect` override any more (the toggle it was is gone; #352): the theme control is the switch in the gear's panel, and Starlight's mobile menu has no copy of it. The right group shows at every width: below 50rem only the gear stays in the bar (the other four hide by an unlayered rule in `Header.astro`, and the mobile menu holds the Dox link and the social icons), so a phone and the landing, which has no mobile menu, reach the theme and the sound. `scripts/audit-dist.mjs` fails a gear inside an element hidden below `md`.
   **The settings gear** (`src/components/SettingsControl.astro`, wired by `src/lib/settings-control.ts`, styled in `src/components/settings-control.css`) is a native `<button popovertarget>` named "Settings" that opens a native `[popover]`; the icon is GMT's exactly (Lucide `settings`, from `apps/dox`, commit `d6031ecd`). Escape, an outside press and the return of focus to the gear are the browser's (`src/chat/components/use-esc-layer.ts` leaves an Escape alone while a popover is open, so /dox does not swallow it); `aria-expanded` follows the popover's `toggle` event, and opening moves focus to the switch. The panel is in the top layer, anchored under the gear and right-aligned, inside the viewport down to 320px (it is `min(16rem, 100vw - 2rem)` wide; at 375px its right edge sits about 12px from the window's), so opening it moves nothing in the bar. The gear, the Dox link and the three community links share one chip, `.header-chip` in `src/styles/custom.css`.
   `src/components/SiteTitle.astro` is the NorthGuild mark and
   "NorthGuild" (one link to `https://northguild.dev/`) and `worktree` in the accent (a second link, to the site's home),
   then the CLI version (`cliVersion` from `src/lib/site-meta.ts`) in small grey text on the name's baseline, from 30rem up.
-  `src/components/SocialIcons.astro` is the GitHub, Discord and Sponsor links from northguild.dev, with GitHub pointed at this repository
-  (`projectLink` from `src/lib/site-meta.ts`, #350) and the Sponsor heart (titled "Sponsor") at `https://opencollective.com/northguild` (#395), opening in a new tab and saying so in
+  `src/components/SocialIcons.astro` is the heart, then GitHub and Discord from northguild.dev, with GitHub pointed at this repository
+  (`projectLink` from `src/lib/site-meta.ts`, #350). The heart (#398) goes to the About page in the same tab and is named and titled "About and sponsor"; GitHub and Discord open in a new tab and say so in
   their names; Starlight also renders it in the mobile menu. The glass bar is in `theme.css` (4px blur, a hairline under it only),
   and so is the wide header's grid: the search box keeps to the right, beside the right group, on every page, where Starlight
   would start it at the main column's edge (which moves with the sidebar and the table of contents).
@@ -413,6 +413,16 @@ from the audition board with their numbers unchanged (`context/reference/setting
 `aura.ts`. The audit checks the two names ("Aura", "Aura track"), that `data-aura` is set on the landing only, and that a
 stylesheet hides the controls without it.
 
+## The About page
+
+`/worktree/about/` (`src/content/docs/about.mdx`, #398) is a copy of northguild.dev's About page: the same sections in the same order with the same words (Who we are, Sponsor us, Other ways to help, Our projects); only the project list differs (northguild.dev first, then GMT). The header's heart links to it, and the sidebar lists it last as "About and sponsor". The facts (the Discord invite, the Open Collective and Open Source Europe links, the owners, the project list) are in `src/lib/about.ts`, written once; `SocialIcons.astro` reads the Discord invite from there. The panels are in `src/components/about/` (`.gmt-glass`, `.gmt-button`, full borders, bevelled corners, one column on a phone). In "Our projects" the first button, "Visit" for northguild.dev and "Docs" for GMT, stays in the same tab, as the header's NorthGuild link does; every other link on the page opens a new tab and says so.
+
+- **Who we are** shows each owner's GitHub avatar (`https://github.com/<login>.png?size=192`). An inline script ahead of paint puts the owner who merged last first; once the page runs, `src/lib/owner-order.ts` (`orderOwnersByLatestMerge`, `showOwnerLocations`) orders and fills in the owners from GitHub. With scripts off, the built order stays.
+- **No class, id, data attribute or fragment on the page or in the header has the word "sponsor" in it** (ad blockers hide such elements). The words stay in text and aria-labels. The heading "Sponsor us" keeps the id `support-us`: the line `{/* heading-id: support-us */}` above it sets the id, through `src/lib/heading-id-plugin.ts` (a Sätteri hast plugin, wired in `astro.config.mjs`), so the anchor link and the contents list use it. `audit-dist.mjs` holds both.
+- **The Open Source Europe logo** is `public/brand/ose-logo-white.svg` unchanged, on a dark plate in both themes (opaque dark background, full border, bevelled corners, clear space of at least one dot).
+- **Share** uses the device share sheet where there is one and copies the link ("Link copied") where there is not.
+- The chat corpus holds the page's title, description and intro only: the sections are components, which carry no prose for it to index.
+
 ## Footer
 
 `src/components/Footer.astro` overrides Starlight's `Footer`: it renders Starlight's own footer (last updated,
@@ -436,7 +446,7 @@ shortcut are gone, and every other page links to it (*Opening it* above).
   the page does not scroll and the hub is centred.
 - **Kept out of lists.** The sitemap is `@astrojs/sitemap`, configured in `astro.config.mjs` with a `filter` that drops `/worktree/dox/`
   (Starlight adds its own sitemap only when none is configured). `llms.txt` is built from the content collection, which `/dox/` is not
-  part of, and it is not one of the audit's 30 `PAGE_PATHS`.
+  part of, and it is not one of the audit's 31 `PAGE_PATHS`.
 - **The chat (`chat/components/DoxChat.tsx`).** The engine is `useDocsChat`; the parts (`ChatInput`, `ChatSubmitButton`, `ChatWarning`, `MarkdownContent`) are the
   site's own, restyled into the hive. Each question and answer is a turn: the crystal's node, labelled "You" or "Dox", beside a card (a zigzag from 48rem
   of the transcript's own width; one column below). The answer is `MarkdownContent`, whose fenced code carries the language and a
@@ -533,10 +543,10 @@ make quiet sounds tied to their flight (see [The leaves' sounds](#the-leaves-sou
   are an invented palette), and re-tint when the settings panel's "Dark theme" switch (`SettingsControl.astro`, `src/lib/theme.ts`) changes `data-theme` on `<html>`.
 - **Drawing** pauses, with the clock, while the tab is hidden or the art box is off screen; the device pixel ratio is capped at 1.5.
 - Both the canvas and the SVG are `aria-hidden`: the heading and the link carry the meaning.
-- **The Dox link and the entrance** (#352, D16; this answers #309's open question, plan §9 Q8, whether the Dox link should enter: it does). The owner's rule (2026-11-19) is GMT's: what is not on northguild.dev enters first, everything starts grey, then a second sweep paints the app's primary colour. The Dox link is this site's own, so it fades in with the title and the search button and joins the colour pass; the shield, the wordmark, GitHub, Discord, Sponsor and the gear are northguild.dev's and do not move.
+- **The Dox link and the entrance** (#352, D16; this answers #309's open question, plan §9 Q8, whether the Dox link should enter: it does). The owner's rule (2026-11-19) is GMT's: what is not on northguild.dev enters first, everything starts grey, then a second sweep paints the app's primary colour. The Dox link is this site's own, so it fades in with the title and the search button and joins the colour pass; the shield, the wordmark, the heart, GitHub, Discord and the gear are northguild.dev's and do not move.
 - **The header's entrance** (#266, 2026-11-06; rewritten by #352): on the landing only, and on an arrival from outside the docs site and on every reload, the header's
   `/ worktree vX.Y.Z` (the shield and the "NorthGuild" wordmark stay static), search button and Dox link fade up like the hero copy (`hero-copy-in`), left to right. Every chip starts in northguild.dev's resting icon colour
-  (`--gmt-ice-dim`): the Dox link from the start of its fade, GitHub, Discord, Sponsor and the gear from the first paint. Once the Dox fade has ended, a second pass paints the Dox link, GitHub, Discord, Sponsor and the gear, one after another and in that order, into the accent (`--sl-color-text-accent`). GitHub, Discord, Sponsor and the gear do not fade; they are there throughout. It is CSS in `custom.css` ("The
+  (`--gmt-ice-dim`): the Dox link from the start of its fade, the heart, GitHub, Discord and the gear from the first paint. Once the Dox fade has ended, a second pass paints the Dox link, the heart, GitHub, Discord and the gear, one after another and in that order, into the accent (`--sl-color-text-accent`). the heart, GitHub, Discord and the gear do not fade; they are there throughout. It is CSS in `custom.css` ("The
   landing header's entrance"), all inside `prefers-reduced-motion: no-preference`, animating opacity, transform and colour only, with a
   `backwards` fill so hover and focus take over afterwards; with reduced motion, or no script, the finished header is simply there.
   `pnpm docs:audit-dist` holds it to the build (`entranceCssFindings`): the Dox link has a fade and a colour pass, the gear has a colour pass and no fade, every chip's colour pass starts from `--gmt-ice-dim`, the pass starts after the Dox fade has ended, and its delays rise Dox < GitHub < Discord < Sponsor < gear.
@@ -548,7 +558,7 @@ make quiet sounds tied to their flight (see [The leaves' sounds](#the-leaves-sou
   `Header.test.ts` runs the inline copy against it). No referrer, and northguild.dev itself, count as external. To see it: open the landing from a typed URL or `https://northguild.dev/`; reload it and it plays again; follow the
   header's "worktree" link from `/worktree/faq/` and it does not play. `pnpm docs:audit-dist` pins the marker, the inline script, the
   query, the absence of any `opacity: 0` rule on a header item, and which parts may fade (never the wordmark, GitHub,
-  Discord or Sponsor, or the search dialog's buttons).
+  Discord or the heart, or the search dialog's buttons).
 
 ## Share cards
 
@@ -700,8 +710,8 @@ site; see [Deployment](#deployment)).
    - Bing Webmaster Tools, for the same site: *Sitemaps* → *Submit sitemap*.
 2. **Read each engine's Pages report** (*Pages* under *Indexing* in Search Console; Bing's index report for the
    site), a few days after the submission, not the same day.
-3. **A healthy result** is 30 pages discovered and 30 indexed, one for each `<loc>` in `sitemap-0.xml`, with no
-   *Duplicate* or *Alternate page* entry for a `/worktree/` URL. Twenty-nine of the 30 carry a `<lastmod>`;
+3. **A healthy result** is 31 pages discovered and 31 indexed, one for each `<loc>` in `sitemap-0.xml`, with no
+   *Duplicate* or *Alternate page* entry for a `/worktree/` URL. Thirty of the 31 carry a `<lastmod>`;
    the landing page is the one that does not, on purpose. A page that is discovered but not indexed is
    Google's call and needs no change here. A duplicate or alternate entry does: it means two URLs are
    competing for one page, so check the page's canonical link first.

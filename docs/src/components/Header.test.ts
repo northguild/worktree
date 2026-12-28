@@ -81,13 +81,13 @@ describe("Header.astro's inline internal-arrival script", () => {
 // #309 phase 4 (D2). Header.astro imports Starlight's virtual modules and cannot be rendered here; the built page is held
 // to these rules by `docs/scripts/audit-dist.mjs`, and this pins the source that produces them: the right group lists the
 // Dox link, named "Chat with Dox", current on /dox alone (gmt's Header.astro), and ends with the settings gear (#352, D1:
-// Dox, language select, GitHub, Discord and Sponsor (#395), then the gear; the owner wants the three bars identical to GMT's).
+// Dox, language select, the heart (#398), GitHub and Discord, then the gear; the owner wants the three bars identical to GMT's).
 describe("Header.astro's Dox link", () => {
   const right = source.slice(
     source.indexOf('<div class="sl-flex social-icons">'),
   );
 
-  it("is the first of the right group, and the gear is the last: Dox, language select, GitHub, Discord and Sponsor, gear", () => {
+  it("is the first of the right group, and the gear is the last: Dox, language select, the heart, GitHub and Discord, gear", () => {
     const at = (needle: string) => right.indexOf(needle);
     expect(at('class="header-chip dox-link"')).toBeGreaterThan(-1);
     expect(at("dox-link")).toBeLessThan(at("<LanguageSelect"));
@@ -106,52 +106,89 @@ describe("Header.astro's Dox link", () => {
   });
 });
 
-// #395: the Sponsor heart. SocialIcons.astro cannot be rendered here either, so its source is read; the built link is held
-// to the same rules as GitHub's and Discord's by the audit (new tab, `rel=noopener`, "(opens in a new tab)" in its name,
-// after Discord and before the gear). The expected values are the issue's: right of Discord, to
-// https://opencollective.com/northguild, a new tab, a "Sponsor" tooltip, Discord's size and style.
-describe("SocialIcons.astro's Sponsor heart", () => {
+// #398: the heart. SocialIcons.astro cannot be rendered here either, so its source is read; the built links are held to the
+// same rules by the audit (the heart first of the three, in the same tab, current on /about/; GitHub and Discord in a new
+// tab, `rel=noopener`, "(opens in a new tab)" in the name). The expected values are the issue's: the heart before GitHub, to
+// this site's About page, no new tab, "About and sponsor" as name and tooltip, GitHub's size and style.
+describe("SocialIcons.astro's heart", () => {
   const icons = readFileSync(
     new URL("./SocialIcons.astro", import.meta.url),
     "utf8",
   );
   const at = (needle: string) => icons.indexOf(needle);
+  const entry = icons.slice(
+    at('label: "About and sponsor"'),
+    at('label: "worktree on GitHub"'),
+  );
 
-  it("comes directly after Discord, the last of the links", () => {
-    expect(at('label: "NorthGuild on Discord"')).toBeGreaterThan(-1);
-    expect(at('label: "Sponsor NorthGuild"')).toBeGreaterThan(
-      at('label: "NorthGuild on Discord"'),
+  it("comes first: the heart, then GitHub, then Discord", () => {
+    expect(at('label: "About and sponsor"')).toBeGreaterThan(-1);
+    expect(at('label: "worktree on GitHub"')).toBeGreaterThan(
+      at('label: "About and sponsor"'),
     );
-    expect(icons.slice(at('label: "Sponsor NorthGuild"'))).toMatch(
-      /^label: "Sponsor NorthGuild",[^}]*\},\n\];/,
+    expect(at('label: "NorthGuild on Discord"')).toBeGreaterThan(
+      at('label: "worktree on GitHub"'),
+    );
+    expect(icons.slice(at('label: "NorthGuild on Discord"'))).toMatch(
+      /^label: "NorthGuild on Discord",[^}]*\},\n\];/,
     );
   });
 
-  it("goes to NorthGuild's Open Collective page with a Sponsor tooltip and a filled heart", () => {
-    const entry = icons.slice(
-      at('label: "Sponsor NorthGuild"'),
-      icons.indexOf("];"),
-    );
-    expect(entry).toContain('href: "https://opencollective.com/northguild"');
-    expect(entry).toContain('title: "Sponsor"');
+  it("goes to the About page under the site base, in the same tab, with the same name and tooltip and a filled heart", () => {
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the text asserted is the component's own template source
+    expect(entry).toContain("href: `${base}about/`");
+    expect(entry).toContain("external: false");
+    expect(entry).toContain('title: "About and sponsor"');
+    expect(entry).toContain("current: onAbout");
     expect(entry).toContain(
       'path: "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"',
     );
+    expect(entry).not.toMatch(/opencollective|_blank|noopener/);
   });
 
-  it("is rendered by the one template the other links use: the chip, a new tab, the new-tab name, the tooltip", () => {
+  it("leaves GitHub and Discord in a new tab, GitHub to the project repository and Discord to the one invite in about.ts", () => {
+    expect(icons).toContain("href: projectLink");
+    expect(icons).toContain("href: DISCORD");
+    expect(icons).toContain('import { DISCORD } from "../lib/about"');
+    expect(icons).not.toContain("discord.gg");
+    expect(icons).not.toContain("opencollective.com");
+    expect(icons.match(/external: true/g)).toHaveLength(2);
+  });
+
+  it("is the current page on /about/ alone", () => {
+    expect(icons).toContain(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the text asserted is the component's own source
+      'const onAbout = Astro.url.pathname.replace(/\\/$/, "") === `${base}about`;',
+    );
+    expect(icons).toContain('aria-current={link.current ? "page" : undefined}');
+  });
+
+  it("is rendered by the one template: the chip, a new tab only for an external link, the new-tab name, the tooltip", () => {
     const template = icons.slice(icons.lastIndexOf("---"));
     expect(template.match(/<a\b/g)).toHaveLength(1);
     expect(template).toContain('class="header-chip"');
-    expect(template).toContain('target="_blank"');
-    expect(template).toContain('rel="noopener noreferrer"');
+    expect(template).toContain('target={link.external ? "_blank" : undefined}');
     expect(template).toContain(
-      "aria-label={`${link.label} (opens in a new tab)`}",
+      'rel={link.external ? "noopener noreferrer" : undefined}',
+    );
+    expect(template).toContain(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the text asserted is the component's own template source
+      "`${link.label} (opens in a new tab)` : link.label",
     );
     expect(template).toContain("title={link.title}");
     expect(template).toContain('viewBox="0 0 24 24"');
   });
+
+  it("names nothing after the word sponsor in an attribute that is not read aloud", () => {
+    expect(template(icons)).not.toMatch(
+      /(class|id|data-[\w-]+)=["{][^"}]*sponsor/i,
+    );
+  });
 });
+
+function template(icons: string): string {
+  return icons.slice(icons.lastIndexOf("---"));
+}
 
 // Phase 12 (Baldur, PR #354, Header.astro:84): the gear shows at every width, as GMT's does. The component cannot be
 // rendered here, so the source is read: the expected structure is the review's, and the rendered result is checked by

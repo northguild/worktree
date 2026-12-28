@@ -218,3 +218,44 @@ main h2 {
 :focus-visible {
   outline-color: var(--gmt-spring-ink);
 }
+
+/* The About page (#398) is the first to use the vendored `.gmt-glass`, `.gmt-button` and `.gmt-sonar-focus` rules.
+   Those name cyan, gmt's accent and not this site's (D17), so each is restated here with spring, the same selector,
+   property and alpha; this file loads after the vendored ones, so these win. `docs/scripts/audit-dist.mjs` fails the build if cyan still reaches a used rule. */
+.gmt-glass::before {
+  background: linear-gradient(
+    135deg,
+    color(from var(--gmt-spring) srgb r g b / 0.42) 0%,
+    transparent 40%,
+    transparent 60%,
+    color(from var(--gmt-spring) srgb r g b / 0.42) 100%
+  );
+}
+
+.gmt-sonar-focus:focus {
+  box-shadow:
+    0 0 0 2px color(from var(--gmt-spring) srgb r g b / 0.95),
+    0 0 0 5px color(from var(--gmt-spring) srgb r g b / 0.25);
+}
+
+.gmt-button:hover,
+.gmt-button:focus-visible {
+  color: var(--gmt-spring-ink);
+}
+
+.gmt-button:focus-visible {
+  outline: 2px solid var(--gmt-spring);
+}
+
+@keyframes gmt-focus-sonar {
+  from {
+    box-shadow:
+      0 0 0 2px color(from var(--gmt-spring) srgb r g b / 0.95),
+      0 0 0 3px color(from var(--gmt-spring) srgb r g b / 0.7);
+  }
+  to {
+    box-shadow:
+      0 0 0 2px color(from var(--gmt-spring) srgb r g b / 0.95),
+      0 0 0 16px color(from var(--gmt-spring) srgb r g b / 0);
+  }
+}

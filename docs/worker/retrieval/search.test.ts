@@ -12,6 +12,7 @@ import {
   buildVocabulary,
   routeOf,
   splitAtHeadings,
+  stripMdx,
 } from "../build-context.mjs";
 import {
   buildIndex,
@@ -79,6 +80,20 @@ describe("what the search reads", () => {
     expect(
       queryTerms("How do I create a worktree for a GitHub issue?"),
     ).toEqual(["create", "worktree", "github", "issue"]);
+  });
+
+  it("drops 'about', so 'tell me about' does not lead every question to the About page (#398)", () => {
+    expect(queryTerms("Tell me about sponsoring NorthGuild")).toEqual([
+      "tell",
+      "sponsoring",
+      "northguild",
+    ]);
+  });
+
+  it("still finds the About page by its own words (#398)", () => {
+    expect(search("how do I sponsor NorthGuild").map((c) => c.url)).toContain(
+      "/about/",
+    );
   });
 
   it("finds nothing for a question of stopwords alone", () => {
@@ -189,10 +204,11 @@ describe("the relevance floor (plan #309 §9 Q14)", () => {
 });
 
 describe("the corpus the build writes", () => {
-  it("has one route per docs page: 30", () => {
-    expect(BUILT.routes).toHaveLength(30);
-    expect(BUILT.counts.pages).toBe(30);
+  it("has one route per docs page: 31", () => {
+    expect(BUILT.routes).toHaveLength(31);
+    expect(BUILT.counts.pages).toBe(31);
     expect(BUILT.routes).toContain("/");
+    expect(BUILT.routes).toContain("/about/");
     expect(BUILT.routes).toContain("/commands/branch/");
   });
 
@@ -252,6 +268,22 @@ describe("the corpus the build writes", () => {
     expect(
       BUILT.vocabulary.some((s) => s.text.includes("name: worktree")),
     ).toBe(false);
+  });
+});
+
+// #398: the About page's sections are components on a line of their own; they carry no prose for the chat to index.
+describe("stripMdx", () => {
+  it("drops a component on a line of its own, and keeps prose and a heading around it", () => {
+    expect(
+      stripMdx(
+        "## Who we are\n\n<OwnerCards />\n\nSome words.\n<Aside>kept</Aside>",
+      ),
+    ).toBe("## Who we are\n\nSome words.\n<Aside>kept</Aside>");
+  });
+  it("drops a comment expression such as a heading-id", () => {
+    expect(stripMdx("{/* heading-id: support-us */}\n## Sponsor us")).toBe(
+      "## Sponsor us",
+    );
   });
 });
 

@@ -1,0 +1,70 @@
+---
+/**
+ * The "Sponsor us" section's panel (#398): the words, the Open Collective button, and Open Source Europe's logo, our
+ * fiscal host. No class or id here says "sponsor": ad blockers hide elements named that way, and this section with them
+ * (`support`, `.support-text`). The heading is in about.mdx, with its id set to `support-us`.
+ *
+ * The logo is Open Source Europe's own white main logo from opensourceeurope.org/brand, unchanged. Their guidelines ask
+ * for white on a dark background, no stretching, cropping, recolouring or effects, and clear space round it at least one
+ * dot wide. In the dark theme it sits straight on the panel: the box has a transparent background and border. The light
+ * theme puts a dark plate under it (`--gmt-ink-fixed`, the near-black that does not flip: `--gmt-void` is white there)
+ * and a visible full border. The box is the same in both themes, bevelled, and its 1rem padding is the clear space.
+ */
+import { OPEN_COLLECTIVE, OPEN_SOURCE_EUROPE } from "../../lib/about";
+import AboutLink from "./AboutLink.astro";
+import "./about.css";
+
+const logo = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/brand/ose-logo-white.svg`;
+---
+
+<div class="not-content">
+  <div class="gmt-glass about-panel support">
+    <div class="support-text">
+      <p>
+        The best way to support our work is to sponsor us on Open Collective. Every sponsorship goes through Open Source
+        Europe, our fiscal host, and is shown in public on our Open Collective page.
+      </p>
+      <p>
+        <AboutLink class="gmt-button gmt-sonar-focus" href={OPEN_COLLECTIVE}>
+          Sponsor NorthGuild on Open Collective
+        </AboutLink>
+      </p>
+    </div>
+    <AboutLink class="host gmt-sonar-focus" href={OPEN_SOURCE_EUROPE}>
+      <img src={logo} alt="Open Source Europe, our fiscal host" width="200" height="74" />
+    </AboutLink>
+  </div>
+</div>
+
+<style>
+  .support {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+  .support-text {
+    flex: 1 1 20rem;
+  }
+  .support-text p:last-child {
+    margin: 0;
+  }
+  .host {
+    display: block;
+    padding: 1rem;
+    border: 1px solid transparent;
+    border-radius: var(--gmt-radius-sm);
+    corner-shape: bevel;
+  }
+  :global(:root[data-theme="light"]) .host {
+    background: var(--gmt-ink-fixed);
+    border-color: var(--gmt-border);
+  }
+  .host img {
+    display: block;
+    inline-size: 200px;
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+</style>
