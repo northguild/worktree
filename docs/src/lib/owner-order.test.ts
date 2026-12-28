@@ -23,28 +23,31 @@ function github(replies: Record<string, unknown>) {
   });
 }
 
-const pulls = (repo: string) =>
-  `repos/${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=30`;
+/** The search for an owner's merged pull requests in the list's two repos. */
+const merged = (login: string) =>
+  `search/issues?q=${encodeURIComponent(
+    `is:pr is:merged author:${login} repo:northguild/gmt repo:northguild/worktree`,
+  )}&sort=updated&order=desc&per_page=10`;
+
+/** A search reply listing pull requests merged at `times`. */
+const reply = (...times: (string | null)[]) => ({
+  items: times.map((merged_at) => ({ pull_request: { merged_at } })),
+});
 
 beforeEach(() => sessionStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
 describe("orderOwnersByLatestMerge", () => {
-  it("puts the owner merged last, in any repo, first; unmerged and other people's pulls do not count", async () => {
+  it("puts the owner merged last first, from the latest of each owner's merges", async () => {
     vi.stubGlobal(
       "fetch",
       github({
-        [pulls("northguild/gmt")]: [
-          { merged_at: "2026-12-20T10:00:00Z", user: { login: "baldurpan" } },
-          { merged_at: null, user: { login: "baldurpan" } },
-          { merged_at: "2026-12-27T10:00:00Z", user: { login: "someone" } },
-        ],
-        [pulls("northguild/worktree")]: [
-          {
-            merged_at: "2026-12-21T09:00:00Z",
-            user: { login: "craig-o-curtis" },
-          },
-        ],
+        [merged("baldurpan")]: reply(
+          "2026-12-18T10:00:00Z",
+          "2026-12-20T10:00:00Z",
+          null,
+        ),
+        [merged("craig-o-curtis")]: reply("2026-12-21T09:00:00Z"),
       }),
     );
     const list = ownerList();
@@ -52,16 +55,26 @@ describe("orderOwnersByLatestMerge", () => {
     expect(logins(list)).toEqual(["craig-o-curtis", "baldurpan"]);
   });
 
+  it("asks one search per owner, and nothing when the list names no repo", async () => {
+    const fetch = github({});
+    vi.stubGlobal("fetch", fetch);
+    const list = ownerList();
+    await orderOwnersByLatestMerge(list);
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      `https://api.github.com/${merged("baldurpan")}`,
+      `https://api.github.com/${merged("craig-o-curtis")}`,
+    ]);
+    fetch.mockClear();
+    list.dataset.repos = "";
+    await orderOwnersByLatestMerge(list);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("leaves the order as it is while focus is inside the list, since moving an item drops it", async () => {
     vi.stubGlobal(
       "fetch",
       github({
-        [pulls("northguild/gmt")]: [
-          {
-            merged_at: "2026-12-27T10:00:00Z",
-            user: { login: "craig-o-curtis" },
-          },
-        ],
+        [merged("craig-o-curtis")]: reply("2026-12-27T10:00:00Z"),
       }),
     );
     const list = ownerList();
@@ -71,6 +84,30 @@ describe("orderOwnersByLatestMerge", () => {
     await orderOwnersByLatestMerge(list);
     expect(logins(list)).toEqual(["baldurpan", "craig-o-curtis"]);
     expect(document.activeElement).toBe(first);
+  });
+
+  it("leaves the order as it is when one owner's search goes unanswered or comes back incomplete", async () => {
+    vi.stubGlobal(
+      "fetch",
+      github({ [merged("craig-o-curtis")]: reply("2026-12-27T10:00:00Z") }),
+    );
+    const list = ownerList();
+    await orderOwnersByLatestMerge(list);
+    expect(logins(list)).toEqual(["baldurpan", "craig-o-curtis"]);
+
+    sessionStorage.clear();
+    vi.stubGlobal(
+      "fetch",
+      github({
+        [merged("baldurpan")]: {
+          ...reply("2026-12-20T10:00:00Z"),
+          incomplete_results: true,
+        },
+        [merged("craig-o-curtis")]: reply("2026-12-27T10:00:00Z"),
+      }),
+    );
+    await orderOwnersByLatestMerge(list);
+    expect(logins(list)).toEqual(["baldurpan", "craig-o-curtis"]);
   });
 
   it("leaves the order as it is when GitHub does not answer", async () => {

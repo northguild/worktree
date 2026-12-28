@@ -1,5 +1,6 @@
-// Copied from northguild/northguild.dev, apps/site/src/scripts/owner-order.ts at commit 897911e8 (#398), unedited below
-// this comment, so the About pages order and show the owners the same way.
+// Copied from northguild/northguild.dev, apps/site/src/scripts/owner-order.ts at commit 897911e8 (#398), so the About
+// pages order and show the owners the same way. One change: the merge times come from one search per owner, not from
+// each repo's 30 latest closed pull requests, which GitHub sends whole, about 2 MB for three repos against 30 KB.
 
 // Puts the owner whose pull request was merged most recently, in any of the
 // listed repos, first in the About page's "Who we are" list. Pull requests by
@@ -9,32 +10,35 @@
 // if it never does, the random order the page drew stays. Each owner's
 // location is read from their profile the same way.
 
-interface PullRequest {
-  merged_at: string | null;
-  user: { login: string } | null;
+interface SearchReply {
+  incomplete_results?: boolean;
+  items: { pull_request?: { merged_at: string | null } }[];
 }
 
-/** The latest merge time per login, among the logins asked about. */
+/** The latest merge time per login, among the logins asked about, or null
+    when any owner's search goes unanswered: the one who did get an answer
+    would go first for that reason alone. */
 async function latestMerges(
   repos: string[],
   logins: string[],
-): Promise<Map<string, string>> {
+): Promise<Map<string, string> | null> {
+  const answers = await Promise.all(
+    logins.map((login) => mergeTimes(login, repos)),
+  );
+  if (answers.some((times) => times === null)) return null;
   const latest = new Map<string, string>();
-  const pages = await Promise.all(repos.map(closedPullRequests));
-  for (const pull of pages.flat()) {
-    const login = pull.user?.login;
-    if (!login || !pull.merged_at || !logins.includes(login)) continue;
-    // RFC 3339 times in UTC with the same precision compare as text.
-    if (pull.merged_at > (latest.get(login) ?? "")) {
-      latest.set(login, pull.merged_at);
+  answers.forEach((times, i) => {
+    for (const time of times ?? []) {
+      // RFC 3339 times in UTC with the same precision compare as text.
+      if (time > (latest.get(logins[i]) ?? "")) latest.set(logins[i], time);
     }
-  }
+  });
   return latest;
 }
 
 /** GitHub's reply to `path`, cut down by `pick`, or null. A reply is kept
-    for the session: GitHub allows 60 unsigned requests an hour per address,
-    and the page asks five each time it is shown. */
+    for the session: GitHub allows 10 unsigned searches a minute and 60 other
+    requests an hour per address, and the page asks two of each. */
 async function fromGitHub<T>(
   path: string,
   pick: (body: unknown) => T | null,
@@ -60,20 +64,32 @@ async function fromGitHub<T>(
   }
 }
 
-/** The repo's 30 most recently updated closed pull requests, or none. */
-async function closedPullRequests(repo: string): Promise<PullRequest[]> {
-  const pulls = await fromGitHub(
-    `repos/${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=30`,
+/** When the login's 10 most recently updated merged pull requests in `repos`
+    were merged, or null when GitHub does not answer in full. A merge updates
+    a pull request, so the latest merge is among them. */
+async function mergeTimes(
+  login: string,
+  repos: string[],
+): Promise<string[] | null> {
+  // Without a repo the search would cover all of GitHub.
+  if (repos.length === 0) return [];
+  const query = ["is:pr", "is:merged", `author:${login}`]
+    .concat(repos.map((repo) => `repo:${repo}`))
+    .join(" ");
+  return fromGitHub(
+    `search/issues?q=${encodeURIComponent(query)}&sort=updated&order=desc&per_page=10`,
     (body) =>
-      Array.isArray(body)
+      body !== null &&
+      typeof body === "object" &&
+      Array.isArray((body as SearchReply).items) &&
+      // A search that ran out of time may have missed the latest merge.
+      (body as SearchReply).incomplete_results !== true
         ? // Only what the order needs.
-          (body as PullRequest[]).map((pull) => ({
-            merged_at: pull.merged_at,
-            user: pull.user ? { login: pull.user.login } : null,
-          }))
+          (body as SearchReply).items.flatMap(
+            (item) => item.pull_request?.merged_at ?? [],
+          )
         : null,
   );
-  return pulls ?? [];
 }
 
 /** Each owner's location as their GitHub profile has it now. The page is
@@ -104,7 +120,7 @@ export async function orderOwnersByLatestMerge(
   const items = Array.from(list.querySelectorAll<HTMLElement>("[data-login]"));
   const logins = items.map((item) => item.dataset.login ?? "");
   const latest = await latestMerges(repos, logins);
-  if (latest.size === 0) return;
+  if (latest === null || latest.size === 0) return;
   // Moving an item drops the focus inside it, so a reader tabbing through the cards keeps the order they see.
   if (list.contains(document.activeElement)) return;
   const ordered = [...items].sort((a, b) =>

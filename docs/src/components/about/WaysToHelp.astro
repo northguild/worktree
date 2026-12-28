@@ -4,8 +4,8 @@
  * in about.ts), a share button, and the Discord invite (`DISCORD`, the header's too).
  *
  * The share button opens the device's share sheet for northguild.dev, or copies the link where there is none and says
- * "Link copied"; where the clipboard is not there either, it shows the link to copy by hand. A reader who closes the
- * sheet gets no message. Without a script the button does nothing, so the link is written out in a `<noscript>` too.
+ * "Link copied" on the line kept free above it; where the clipboard is not there either, that line shows the link to
+ * copy by hand. A reader who closes the sheet gets no message. Without a script the button does nothing, so the link is written out in a `<noscript>` too.
  */
 import { DISCORD, STAR } from "../../lib/about";
 import AboutLink from "./AboutLink.astro";
@@ -31,11 +31,11 @@ import "./about.css";
   <div class="gmt-glass about-panel">
     <h3>Tell a friend</h3>
     <p>Know someone who works with dates and times, or with git worktrees? Send them our way.</p>
+    <p class="about-share-status" role="status"></p>
     <p class="about-actions">
       <button class="gmt-button gmt-sonar-focus" type="button" data-share="https://northguild.dev/">
         Share NorthGuild
       </button>
-      <span class="about-share-status" role="status"></span>
       <noscript>
         <AboutLink href="https://northguild.dev/">https://northguild.dev/</AboutLink>
       </noscript>
@@ -54,7 +54,7 @@ import "./about.css";
   // Shares the site through the device's own share sheet, or copies the link where there is none.
   const button = document.querySelector<HTMLButtonElement>("[data-share]");
   const url = button?.dataset.share;
-  const status = button?.parentElement?.querySelector(".about-share-status");
+  const status = button?.closest(".about-panel")?.querySelector(".about-share-status");
   function show(text: string): void {
     if (status) status.textContent = text;
   }
@@ -81,7 +81,9 @@ import "./about.css";
 </script>
 
 <style>
+  /* The status keeps its line above the button even while empty, so "Link copied" never moves the button. */
   .about-share-status {
+    min-block-size: 1lh;
     color: var(--gmt-ice-dim);
     overflow-wrap: anywhere;
   }

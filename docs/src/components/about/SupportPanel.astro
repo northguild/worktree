@@ -9,6 +9,8 @@
  * dot wide. In the dark theme it sits straight on the panel: the box has a transparent background and border. The light
  * theme puts a dark plate under it (`--gmt-ink-fixed`, the near-black that does not flip: `--gmt-void` is white there)
  * and a visible full border. The box is the same in both themes, bevelled, and its 1rem padding is the clear space.
+ * Forced colours (Windows High Contrast) paint every background with the palette's own, white in a light palette, so
+ * there the box keeps the dark plate in both themes.
  */
 import { OPEN_COLLECTIVE, OPEN_SOURCE_EUROPE } from "../../lib/about";
 import AboutLink from "./AboutLink.astro";
@@ -60,6 +62,13 @@ const logo = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/brand/ose-logo-whit
   :global(:root[data-theme="light"]) .host {
     background: var(--gmt-ink-fixed);
     border-color: var(--gmt-border);
+  }
+  /* System colours: the white logo keeps its dark plate. */
+  @media (forced-colors: active) {
+    .host {
+      forced-color-adjust: none;
+      background: var(--gmt-ink-fixed);
+    }
   }
   .host img {
     display: block;
