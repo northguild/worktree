@@ -52,6 +52,11 @@
   color: var(--gmt-spring-ink);
 }
 
+/* `not-content` keeps the prose link colour out, so a plain link (the share link without a script) takes the site's. */
+.about-panel a:not(.gmt-button) {
+  color: var(--gmt-spring-ink);
+}
+
 /* Text for a screen reader only: the new-tab wording and the context a short button label leaves out. */
 .about-hidden {
   position: absolute;
