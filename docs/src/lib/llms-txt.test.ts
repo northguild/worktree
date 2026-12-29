@@ -46,7 +46,7 @@ function expectedPages() {
 }
 
 // `getCollection` returns nothing under Vitest (no content store), so the renderer is tested on the source files'
-// own frontmatter; the audit checks the built file, collection and all, against the same 30 URLs.
+// own frontmatter; the audit checks the built file, collection and all, against the same 31 URLs.
 const body = () => ({ text: renderLlmsTxt(expectedPages()) });
 
 describe("llms.txt", () => {
@@ -58,9 +58,9 @@ describe("llms.txt", () => {
     expect(quote).toMatch(/^> \S/);
   });
 
-  it("lists each of the 30 pages once, as a link with its title and description", async () => {
+  it("lists each of the 31 pages once, as a link with its title and description", async () => {
     const pages = expectedPages();
-    expect(pages).toHaveLength(30);
+    expect(pages).toHaveLength(31);
     const { text } = body();
     const items = text.split("\n").filter((line) => line.startsWith("- "));
     expect([...items].sort()).toEqual(
@@ -78,8 +78,9 @@ describe("llms.txt", () => {
   });
 
   // D9 / llmstxt.org: "Optional" is the section for "secondary information: links an agent can skip when a shorter
-  // context is needed" (read 2026-11-08). The changelog is the one page that is history, not how to use the tool.
-  it("puts the changelog alone under ## Optional and the other 29 under ## Documentation", () => {
+  // context is needed" (read 2026-11-08). The changelog is history and the About page (#398) is who builds the tool,
+  // neither is how to use it; About comes last, as on GMT's docs.
+  it("puts the changelog then the About page under ## Optional and the other 29 under ## Documentation", () => {
     const { text } = body();
     const sections = new Map<string, string[]>();
     let current = "";
@@ -90,13 +91,16 @@ describe("llms.txt", () => {
       } else if (line.startsWith("- ")) sections.get(current)?.push(line);
     }
     expect([...sections.keys()]).toEqual(["## Documentation", "## Optional"]);
-    expect(sections.get("## Optional")).toHaveLength(1);
+    expect(sections.get("## Optional")).toHaveLength(2);
     expect(sections.get("## Optional")?.[0]).toContain(
       `](${ORIGIN}changelog/):`,
     );
+    expect(sections.get("## Optional")?.[1]).toContain(`](${ORIGIN}about/):`);
     expect(sections.get("## Documentation")).toHaveLength(29);
     expect(
-      sections.get("## Documentation")?.some((l) => l.includes("/changelog/")),
+      sections
+        .get("## Documentation")
+        ?.some((l) => l.includes("/changelog/") || l.includes("/about/")),
     ).toBe(false);
   });
 

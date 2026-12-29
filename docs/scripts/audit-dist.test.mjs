@@ -19,12 +19,13 @@ import {
 
 // The audit is tested against a small compliant site built here, then broken one rule at a time. Expected
 // values come from plan §4.8 (what the audit asserts), D3 (URL form: https://northguild.dev/worktree/<path>/)
-// and D10 (which JSON-LD types go where) — never from the audit's own constants. The 30 paths are the 24 old
+// and D10 (which JSON-LD types go where) — never from the audit's own constants. The 31 paths are the About page (#398) and the 24 old
 // routes at 2633f3a, the two #238 added (5c741ee), the Rex Sessions guide (#270) and the `rename` command page (#272) and the custom issue provider guide (#357) and the `claude-hook` page (#279) under D17 (2026-11-04): /docs becomes the landing at the root, /docs/getting-started becomes
 // /getting-started/, every other /docs/<p> becomes /<p>/.
 const ORIGIN = "https://northguild.dev/worktree/";
 const PATHS = [
   "",
+  "about",
   "changelog",
   "commands",
   "commands/branch",
@@ -66,13 +67,14 @@ const EDIT_LINK =
   '<a href="https://github.com/northguild/worktree/edit/main/docs/src/content/docs/faq.mdx" class="sl-flex">Edit page</a>';
 const descriptionOf = (path) => `A description of ${path || "the root"}.`;
 const titleOf = (path) => path || "Home";
-// D9: the changelog alone is under `## Optional`; every other page is under `## Documentation`. `sections` overrides
+// D9: the changelog and the About page are under `## Optional`; every other page is under `## Documentation`. `sections` overrides
 // that split by path (to put a page in the wrong one).
 const llmsTxt = (paths, described = {}, sections = {}) => {
   const item = (p) =>
     `- [${titleOf(p)}](${url(p)}): ${described[p] ?? descriptionOf(p)}`;
   const sectionOf = (p) =>
-    sections[p] ?? (p === "changelog" ? "Optional" : "Documentation");
+    sections[p] ??
+    (p === "changelog" || p === "about" ? "Optional" : "Documentation");
   return [
     "# @northguild/worktree",
     "",
@@ -161,9 +163,17 @@ const DISCORD_LINK = community(
   "https://discord.gg/TdvQdP3t5a",
   "NorthGuild on Discord",
 );
-// #395: the Sponsor heart after Discord, to NorthGuild's Open Collective page (northguild.dev's at a6b9e96).
-const SPONSOR_HREF = "https://opencollective.com/northguild";
-const SPONSOR_LINK = community(SPONSOR_HREF, "Sponsor NorthGuild");
+// #398: the heart is first of the three icon links, to this site's About page, in the same tab: no target, no rel, and its
+// name and tooltip are both "About and sponsor". On /about/ it is the current page.
+const ABOUT_HREF = "/worktree/about/";
+const heartLink = ({
+  current = false,
+  label = "About and sponsor",
+  title = "About and sponsor",
+  extra = "",
+} = {}) =>
+  `<a${extra} class="header-chip" href="${ABOUT_HREF}"${label === null ? "" : ` aria-label="${label}"`}${title === null ? "" : ` title="${title}"`}${current ? ' aria-current="page"' : ""}><svg aria-hidden="true" focusable="false"></svg></a>`;
+const HEART_LINK = heartLink();
 // #309 phase 4 (D2): the header's "Chat with Dox" crystal link (gmt's Header.astro) is first in the right group, ahead of the
 // gear; on /dox it is the current page. The mobile menu carries a copy before the social icons (gmt's
 // MobileMenuFooter.astro), on the pages that have a sidebar.
@@ -171,9 +181,9 @@ const DOX_HREF = "/worktree/dox/";
 const doxLink = (current = false) =>
   `<a href="${DOX_HREF}" class="header-chip dox-link" aria-label="Chat with Dox" title="Chat with Dox"${current ? ' aria-current="page"' : ""}><svg aria-hidden="true" focusable="false"></svg></a>`;
 const header = (parts = {}) =>
-  `<header class="header"><div class="brand">${parts.northguild ?? NORTHGUILD_LINK}<span aria-hidden="true">/</span>${parts.product ?? PRODUCT_LINK}</div>${parts.dox ?? doxLink()}${parts.github ?? GITHUB_LINK}${parts.discord ?? DISCORD_LINK}${parts.sponsor ?? SPONSOR_LINK}${parts.settings ?? SETTINGS_BUTTON}</header>`;
+  `<header class="header"><div class="brand">${parts.northguild ?? NORTHGUILD_LINK}<span aria-hidden="true">/</span>${parts.product ?? PRODUCT_LINK}</div>${parts.dox ?? doxLink()}${parts.heart ?? HEART_LINK}${parts.github ?? GITHUB_LINK}${parts.discord ?? DISCORD_LINK}${parts.settings ?? SETTINGS_BUTTON}</header>`;
 const HEADER = header();
-const MOBILE_MENU = `<div class="mobile-preferences sl-flex"><div class="social-icons">${doxLink()}${GITHUB_LINK}${DISCORD_LINK}${SPONSOR_LINK}</div></div>`;
+const MOBILE_MENU = `<div class="mobile-preferences sl-flex"><div class="social-icons">${doxLink()}${HEART_LINK}${GITHUB_LINK}${DISCORD_LINK}</div></div>`;
 
 // #266 phase 3 (D6-D9): the landing's header carries the entrance marker and, inline before the header paints, the
 // script that turns the entrance off for an arrival from another page of the site. Header.astro renders both inside
@@ -187,8 +197,8 @@ const LANDING_HEADER = HEADER.replace(
 );
 const GATE = ":root:not([data-entrance-off]) .header[data-landing-entrance]";
 // #352 D16: the entrance's built CSS as custom.css writes it. Title, search and Dox fade; the colour pass paints Dox, GitHub,
-// Discord, Sponsor (#395), gear in that order at `--entrance-ink-start + n * --entrance-ink-step`, starting (1.4s) after the
-// Dox fade has ended (0.6s delay + 0.6s duration = 1.2s); GitHub, Discord, Sponsor and the gear do not fade. `entranceChips` takes each chip's
+// heart (#398), GitHub, Discord, gear in that order at `--entrance-ink-start + n * --entrance-ink-step`, starting (1.4s) after the
+// Dox fade has ended (0.6s delay + 0.6s duration = 1.2s); the heart, GitHub, Discord and the gear do not fade. `entranceChips` takes each chip's
 // animation so a test can break one alone.
 const ENTRANCE_VARS = `${GATE}{--entrance-fade-duration:.6s;--entrance-fade-delay-title:.3s;--entrance-fade-delay-search:.45s;--entrance-fade-delay-dox:.6s;--entrance-ink-start:1.4s;--entrance-ink-step:.15s;--entrance-ink-duration:.5s}`;
 const ENTRANCE_FADE_DOX =
@@ -197,12 +207,12 @@ const entranceInk = (n) =>
   `header-entrance-ink var(--entrance-ink-duration) ease-out ${n === 0 ? "var(--entrance-ink-start)" : `calc(var(--entrance-ink-start) + ${n === 1 ? "" : `${n} * `}var(--entrance-ink-step))`} backwards`;
 const entranceChips = ({
   dox = `${ENTRANCE_FADE_DOX}, ${entranceInk(0)}`,
-  github = entranceInk(1),
-  discord = entranceInk(2),
-  sponsor = entranceInk(3),
+  heart = entranceInk(1),
+  github = entranceInk(2),
+  discord = entranceInk(3),
   gear = entranceInk(4),
 } = {}) =>
-  `${GATE} a.dox-link{animation:${dox}}${GATE} a.header-chip:not(.dox-link){animation:${github}}${GATE} a.header-chip:not(.dox-link)+a.header-chip{animation:${discord}}${GATE} a.header-chip:not(.dox-link)+a.header-chip+a.header-chip{animation:${sponsor}}${GATE} .settings-toggle{animation:${gear}}`;
+  `${GATE} a.dox-link{animation:${dox}}${GATE} a.header-chip:not(.dox-link){animation:${heart}}${GATE} a.header-chip:not(.dox-link)+a.header-chip{animation:${github}}${GATE} a.header-chip:not(.dox-link)+a.header-chip+a.header-chip{animation:${discord}}${GATE} .settings-toggle{animation:${gear}}`;
 const ENTRANCE_CSS = `@media (prefers-reduced-motion:no-preference){@keyframes header-entrance-fade{from{opacity:0;transform:translateY(.75rem)}}@keyframes header-entrance-ink{from{color:var(--gmt-ice-dim)}}${ENTRANCE_VARS}${GATE} .brand>:is(.slash,.product-line){animation:header-entrance-fade .6s backwards}${GATE} site-search>button[data-open-modal]{animation:header-entrance-fade .6s backwards}${entranceChips()}}`;
 
 // Phase 15 (the user, 2026-11-04): the landing is the hero alone, with no footer, so it carries no date; every other
@@ -292,6 +302,10 @@ const ASK_DOX =
   '<a href="/worktree/dox/" class="ask-dox gmt-dox-cta">Ask Dox' +
   '<svg aria-hidden="true" focusable="false"></svg></a>';
 
+// #398: the About page's contents list links to the "Sponsor us" heading, whose id is `support-us`, not `sponsor-us`.
+const ABOUT_BODY =
+  '<nav><a href="#support-us"><span>Sponsor us</span></a></nav><div class="sl-heading-wrapper level-h2"><h2 id="support-us">Sponsor us</h2></div>';
+
 function page(path, overrides = {}) {
   const description = overrides.description ?? descriptionOf(path);
   const time = overrides.time ?? `${DATE}T10:00:00.000Z`;
@@ -327,7 +341,7 @@ function page(path, overrides = {}) {
     `<script type="application/ld+json">${overrides.jsonLd ?? jsonLd(path)}</script>`,
     '<script type="module" src="/worktree/_astro/page.abcabc.js"></script>',
     path === "" ? (overrides.heroScript ?? HERO_SCRIPT) : "",
-    `</head><body>${overrides.header ?? (path === "" ? LANDING_HEADER : HEADER)}<h1>${heading}</h1>${overrides.edit ?? ""}${overrides.updated ?? (path === "" ? "" : `<p>Last updated: <time datetime="${time}">Nov 4, 2026</time></p>`)}${overrides.footer ?? ""}${overrides.controls ?? CONTROLS}${path === "" ? "" : (overrides.menu ?? MOBILE_MENU)}${landing}${path === "" ? (overrides.heroArt ?? HERO_ART) : ""}${path === "" ? (overrides.auraMark ?? AURA_MARK) : ""}${overrides.body ?? ""}</body></html>`,
+    `</head><body>${overrides.header ?? (path === "" ? LANDING_HEADER : path === "about" ? header({ heart: heartLink({ current: true }) }) : HEADER)}<h1>${heading}</h1>${overrides.edit ?? ""}${overrides.updated ?? (path === "" ? "" : `<p>Last updated: <time datetime="${time}">Nov 4, 2026</time></p>`)}${overrides.footer ?? ""}${overrides.controls ?? CONTROLS}${path === "" ? "" : (overrides.menu ?? MOBILE_MENU)}${landing}${path === "" ? (overrides.heroArt ?? HERO_ART) : ""}${path === "" ? (overrides.auraMark ?? AURA_MARK) : ""}${overrides.body ?? (path === "about" ? ABOUT_BODY : "")}</body></html>`,
   ].join("\n");
 }
 
@@ -353,7 +367,7 @@ function notFoundPage(overrides = {}) {
   ].join("\n");
 }
 
-// #309 phase 1 (D6): `/dox/` is built by Astro as a StarlightPage that is not one of the 30 pages. What it carries is what
+// #309 phase 1 (D6): `/dox/` is built by Astro as a StarlightPage that is not one of the 31 pages. What it carries is what
 // the build renders (read off dist/dox/index.html): `noindex`, the inline script that marks the document, the site header,
 // the search and menu buttons and the settings gear, no footer, and one `astro-island` holding the
 // island's chunk (`DoxPage.<hash>.js`), whose stylesheet is linked from this page alone.
@@ -1248,7 +1262,7 @@ describe("auditDist", () => {
     expect((await audit()).some((f) => /faq/.test(f))).toBe(true);
   });
 
-  // llms.txt (D13, plan §4.8): the same 30 URLs as the sitemap, each with a title and the page's description.
+  // llms.txt (D13, plan §4.8): the same 31 URLs as the sitemap, each with a title and the page's description.
   it("fails when llms.txt is missing", async () => {
     await rm(join(dist, "llms.txt"));
     expect((await audit()).some((f) => /llms\.txt/.test(f))).toBe(true);
@@ -1298,7 +1312,7 @@ describe("auditDist", () => {
     expect((await audit()).some((f) => /llms\.txt.*H1/.test(f))).toBe(true);
   });
 
-  // D9 / llmstxt.org: "Optional" is for links an agent can skip; the changelog alone goes there.
+  // D9 / llmstxt.org: "Optional" is for links an agent can skip; the changelog and the About page (#398) go there.
   it("fails an llms.txt that lists the changelog under ## Documentation", async () => {
     await write(
       dist,
@@ -1310,6 +1324,17 @@ describe("auditDist", () => {
     );
   });
 
+  it("fails an llms.txt that lists the About page under ## Documentation", async () => {
+    await write(
+      dist,
+      "llms.txt",
+      llmsTxt(PATHS, {}, { about: "Documentation" }),
+    );
+    expect(await audit()).toContain(
+      `llms.txt: ${url("about")} is under "## Documentation", expected "## Optional"`,
+    );
+  });
+
   it("fails an llms.txt that lists another page under ## Optional", async () => {
     await write(dist, "llms.txt", llmsTxt(PATHS, {}, { faq: "Optional" }));
     expect(await audit()).toContain(
@@ -1317,7 +1342,7 @@ describe("auditDist", () => {
     );
   });
 
-  // D8: the describedby link to llms.txt, on the 30 pages and not on the 404.
+  // D8: the describedby link to llms.txt, on the 31 pages and not on the 404.
   describe("the describedby link to llms.txt (D8)", () => {
     const LLMS_URL = "https://northguild.dev/worktree/llms.txt";
 
@@ -1448,7 +1473,7 @@ describe("auditDist", () => {
     expect(await audit()).toEqual([]);
   });
 
-  // Phase 15 (the user, 2026-11-04): "ditch the footer" on the landing. The root is still one of the 30 pages, so
+  // Phase 15 (the user, 2026-11-04): "ditch the footer" on the landing. The root is still one of the 31 pages, so
   // the date rule turns around there: the footer that carried it is gone.
 
   it("fails a landing that carries a last-updated date", async () => {
@@ -1602,7 +1627,7 @@ describe("auditDist", () => {
     expect(await audit()).toEqual([]);
   });
 
-  it("does not require a date on 404.html (it is not one of the 30 pages)", async () => {
+  it("does not require a date on 404.html (it is not one of the 31 pages)", async () => {
     // beforeEach's 404.html has none, and the compliant site passes.
     expect(await audit()).toEqual([]);
   });
@@ -2254,36 +2279,36 @@ describe("the theme control (#352)", () => {
     ).toBe(true);
   });
 
-  // D1: Dox, GitHub, Discord, Sponsor (#395), then the gear. The expected order is the plan's (and GMT's bar), not the build's.
+  // D1 and #398: Dox, the heart, GitHub, Discord, then the gear. The expected order is the plan's (and GMT's bar), not the build's.
   it("fails a header whose gear comes before GitHub", async () => {
     const failures = await withHeader(
-      `<header class="header"><div class="brand">${NORTHGUILD_LINK}${PRODUCT_LINK}</div>${doxLink()}${SETTINGS_BUTTON}${GITHUB_LINK}${DISCORD_LINK}${SPONSOR_LINK}</header>`,
+      `<header class="header"><div class="brand">${NORTHGUILD_LINK}${PRODUCT_LINK}</div>${doxLink()}${SETTINGS_BUTTON}${HEART_LINK}${GITHUB_LINK}${DISCORD_LINK}</header>`,
     );
     expect(
       failures.some((f) =>
-        /faq.*header:.*gear comes before GitHub, Discord or Sponsor/.test(f),
+        /faq.*header:.*gear comes before the heart, GitHub or Discord/.test(f),
       ),
     ).toBe(true);
   });
 
   it("fails a header whose gear comes before Discord", async () => {
     const failures = await withHeader(
-      `<header class="header"><div class="brand">${NORTHGUILD_LINK}${PRODUCT_LINK}</div>${doxLink()}${GITHUB_LINK}${SETTINGS_BUTTON}${DISCORD_LINK}${SPONSOR_LINK}</header>`,
+      `<header class="header"><div class="brand">${NORTHGUILD_LINK}${PRODUCT_LINK}</div>${doxLink()}${HEART_LINK}${GITHUB_LINK}${SETTINGS_BUTTON}${DISCORD_LINK}</header>`,
     );
     expect(
       failures.some((f) =>
-        /faq.*header:.*gear comes before GitHub, Discord or Sponsor/.test(f),
+        /faq.*header:.*gear comes before the heart, GitHub or Discord/.test(f),
       ),
     ).toBe(true);
   });
 
-  it("fails a header whose gear comes before Sponsor", async () => {
+  it("fails a header whose gear comes before the heart", async () => {
     const failures = await withHeader(
-      `<header class="header"><div class="brand">${NORTHGUILD_LINK}${PRODUCT_LINK}</div>${doxLink()}${GITHUB_LINK}${DISCORD_LINK}${SETTINGS_BUTTON}${SPONSOR_LINK}</header>`,
+      `<header class="header"><div class="brand">${NORTHGUILD_LINK}${PRODUCT_LINK}</div>${doxLink()}${SETTINGS_BUTTON}${HEART_LINK}${GITHUB_LINK}${DISCORD_LINK}</header>`,
     );
     expect(
       failures.some((f) =>
-        /faq.*header:.*gear comes before GitHub, Discord or Sponsor/.test(f),
+        /faq.*header:.*gear comes before the heart, GitHub or Discord/.test(f),
       ),
     ).toBe(true);
   });
@@ -2316,9 +2341,9 @@ describe("the theme control (#352)", () => {
     }
   });
 
-  it("passes a gear in the header's right group beside the Dox, GitHub, Discord and Sponsor links", async () => {
+  it("passes a gear in the header's right group beside the Dox, heart, GitHub and Discord links", async () => {
     const failures = await withHeader(
-      `<header class="header"><div class="brand">${NORTHGUILD_LINK}${PRODUCT_LINK}</div><div class="sl-flex right-group"><div class="sl-flex social-icons">${doxLink()}${GITHUB_LINK}${DISCORD_LINK}${SPONSOR_LINK}${SETTINGS_BUTTON}</div></div></header>`,
+      `<header class="header"><div class="brand">${NORTHGUILD_LINK}${PRODUCT_LINK}</div><div class="sl-flex right-group"><div class="sl-flex social-icons">${doxLink()}${HEART_LINK}${GITHUB_LINK}${DISCORD_LINK}${SETTINGS_BUTTON}</div></div></header>`,
     );
     expect(failures.filter((f) => /gear is inside/.test(f))).toEqual([]);
   });
@@ -2455,9 +2480,66 @@ describe("the theme control (#352)", () => {
   });
 });
 
+// #398: the About page keeps the word "sponsor" out of every name on the page and in the header: ad blockers hide an element
+// named `sponsor-*`. The expected rules are the owner's, not the build's.
+describe("auditDist: the About page names nothing after sponsor (#398)", () => {
+  const withBody = async (body) => {
+    await write(dist, htmlPath("about"), page("about", { body }));
+    return (await audit()).filter((f) => /about\/: about:/.test(f));
+  };
+
+  it("passes the build's page: the heading is support-us and the contents list links to it", async () => {
+    expect(await withBody(ABOUT_BODY)).toEqual([]);
+  });
+
+  it.each([
+    ["a class", '<section class="sponsor-panel"></section>'],
+    ["an id", '<section id="sponsor-us"></section>'],
+    ["a data attribute name", "<section data-sponsor></section>"],
+    ["a data attribute value", '<section data-kind="sponsor"></section>'],
+    [
+      "an aria-labelledby target",
+      '<section aria-labelledby="sponsor-title"></section>',
+    ],
+    ["a fragment link", '<a href="#sponsor-us">x</a>'],
+  ])("fails %s that names an element after sponsor", async (_name, extra) => {
+    const failures = await withBody(ABOUT_BODY + extra);
+    expect(
+      failures.some((f) => /names an element after "sponsor"/.test(f)),
+    ).toBe(true);
+  });
+
+  it("lets the words stay: visible text, an aria-label, a title", async () => {
+    expect(
+      await withBody(
+        ABOUT_BODY +
+          '<a aria-label="Sponsor us" title="Sponsor us" href="https://opencollective.com/northguild">Sponsor NorthGuild</a>',
+      ),
+    ).toEqual([]);
+  });
+
+  it("fails a page with no support-us heading, no link to it, or a heading-id comment left behind", async () => {
+    expect(
+      (await withBody("<h2>Sponsor us</h2>")).some((f) =>
+        /no <h2 id="support-us">/.test(f),
+      ),
+    ).toBe(true);
+    expect(
+      (await withBody('<h2 id="support-us">Sponsor us</h2>')).some((f) =>
+        /no link to #support-us/.test(f),
+      ),
+    ).toBe(true);
+    expect(
+      (await withBody(`${ABOUT_BODY}<!-- heading-id: support-us -->`)).some(
+        (f) => /heading-id comment/.test(f),
+      ),
+    ).toBe(true);
+  });
+});
+
 describe("the product header", () => {
-  const withHeader = async (html) => {
-    await write(dist, htmlPath("faq"), page("faq", { header: html }));
+  const withHeader = async (html, path = "faq") => {
+    await write(dist, htmlPath(path), page(path, { header: html }));
     return audit();
   };
 
@@ -2563,19 +2645,69 @@ describe("the product header", () => {
     expect(
       failures.some((f) => /GitHub link is named "worktree on GitHub"/.test(f)),
     ).toBe(true);
-    failures = await withHeader(header({ sponsor: "" }));
+  });
+
+  // #398: the heart is one same-tab link to the About page with one name and one tooltip.
+  it("fails a heart that is missing, misnamed, untitled, in a new tab, or has a rel", async () => {
+    const cases = [
+      [{ heart: "" }, /0 links to \/worktree\/about\//],
+      [
+        { heart: heartLink({ label: "Sponsor NorthGuild" }) },
+        /heart is named "Sponsor NorthGuild"/,
+      ],
+      [{ heart: heartLink({ label: null }) }, /heart is named ""/],
+      [
+        { heart: heartLink({ title: "Sponsor" }) },
+        /heart's title is "Sponsor"/,
+      ],
+      [{ heart: heartLink({ title: null }) }, /heart's title is ""/],
+      [
+        { heart: heartLink({ extra: ' target="_blank"' }) },
+        /heart has target="_blank"/,
+      ],
+      [
+        { heart: heartLink({ extra: ' rel="noopener"' }) },
+        /heart has rel="noopener"/,
+      ],
+    ];
+    for (const [parts, rule] of cases) {
+      const failures = await withHeader(header(parts));
+      expect(
+        failures.some((f) => rule.test(f)),
+        String(rule),
+      ).toBe(true);
+    }
+  });
+
+  it("fails a heart whose class or id names it after sponsor", async () => {
+    const failures = await withHeader(
+      header({
+        heart: heartLink().replace(
+          'class="header-chip"',
+          'class="header-chip sponsor-heart"',
+        ),
+      }),
+    );
+    expect(failures.some((f) => /"sponsor" in its class or id/.test(f))).toBe(
+      true,
+    );
+  });
+
+  it("holds aria-current=page on the heart on /about/ and nowhere else", async () => {
+    const onAbout = await withHeader(
+      header({ heart: heartLink({ current: true }) }),
+      "about",
+    );
+    expect(onAbout.filter((f) => /about\/.*header:/.test(f))).toEqual([]);
+    const missing = await withHeader(HEADER, "about");
     expect(
-      failures.some((f) =>
-        /0 links to https:\/\/opencollective\.com\/northguild/.test(f),
-      ),
+      missing.some((f) => /no aria-current="page" on \/about\//.test(f)),
     ).toBe(true);
-    failures = await withHeader(
-      header({ sponsor: SPONSOR_LINK.replace(" (opens in a new tab)", "") }),
+    const stray = await withHeader(
+      header({ heart: heartLink({ current: true }) }),
     );
     expect(
-      failures.some((f) =>
-        /Sponsor link is named "Sponsor NorthGuild"/.test(f),
-      ),
+      stray.some((f) => /carries aria-current="page" off \/about\//.test(f)),
     ).toBe(true);
   });
 
@@ -2596,44 +2728,43 @@ describe("the product header", () => {
     expect(
       failures.some((f) => /GitHub link has no rel="noopener"/.test(f)),
     ).toBe(true);
-    failures = await withHeader(
-      header({
-        sponsor: community(
-          SPONSOR_HREF,
-          "Sponsor NorthGuild",
-          'rel="noopener"',
-        ),
-      }),
-    );
-    expect(
-      failures.some((f) => /Sponsor link does not open in a new tab/.test(f)),
-    ).toBe(true);
   });
 
   // #352 D1: GitHub before Discord is the reading and keyboard order (the gear's own order is tested with the theme
   // control above). The expected order is the issue's: Dox, GitHub, Discord, gear.
   it("fails a header whose Discord link comes before the GitHub link", async () => {
     const failures = await withHeader(
-      `<header class="header"><div class="brand">${NORTHGUILD_LINK}${PRODUCT_LINK}</div>${doxLink()}${DISCORD_LINK}${GITHUB_LINK}${SPONSOR_LINK}${SETTINGS_BUTTON}</header>`,
+      `<header class="header"><div class="brand">${NORTHGUILD_LINK}${PRODUCT_LINK}</div>${doxLink()}${HEART_LINK}${DISCORD_LINK}${GITHUB_LINK}${SETTINGS_BUTTON}</header>`,
     );
     expect(failures.some((f) => /faq.*header:.*GitHub.*Discord/.test(f))).toBe(
       true,
     );
   });
 
-  // #395: the heart stands directly to the right of Discord, before the gear.
-  it("fails a header whose Sponsor link comes before the Discord link", async () => {
+  // #398: the heart is first of the three icon links, before GitHub, after Dox.
+  it("fails a header whose heart comes after the GitHub link", async () => {
     const failures = await withHeader(
-      `<header class="header"><div class="brand">${NORTHGUILD_LINK}${PRODUCT_LINK}</div>${doxLink()}${GITHUB_LINK}${SPONSOR_LINK}${DISCORD_LINK}${SETTINGS_BUTTON}</header>`,
+      `<header class="header"><div class="brand">${NORTHGUILD_LINK}${PRODUCT_LINK}</div>${doxLink()}${GITHUB_LINK}${HEART_LINK}${DISCORD_LINK}${SETTINGS_BUTTON}</header>`,
     );
     expect(
       failures.some((f) =>
-        /faq.*header:.*Sponsor link comes before the Discord link/.test(f),
+        /faq.*header:.*heart comes after the GitHub link/.test(f),
       ),
     ).toBe(true);
   });
 
-  it("passes the build's header: Dox, GitHub, Discord, Sponsor, gear", async () => {
+  it("fails a header whose heart comes before the Dox link", async () => {
+    const failures = await withHeader(
+      `<header class="header"><div class="brand">${NORTHGUILD_LINK}${PRODUCT_LINK}</div>${HEART_LINK}${doxLink()}${GITHUB_LINK}${DISCORD_LINK}${SETTINGS_BUTTON}</header>`,
+    );
+    expect(
+      failures.some((f) =>
+        /faq.*header:.*Dox link comes after the heart/.test(f),
+      ),
+    ).toBe(true);
+  });
+
+  it("passes the build's header: Dox, heart, GitHub, Discord, gear", async () => {
     const failures = await withHeader(HEADER);
     expect(failures.filter((f) => /header:/.test(f))).toEqual([]);
   });
@@ -3440,7 +3571,7 @@ describe("the landing header's entrance (#266)", () => {
   it.each([
     ["the wordmark", ".brand>.wordmark"],
     ["the title wrapper", ".title-wrapper"],
-    ["GitHub, Discord and Sponsor", "a.header-chip"],
+    ["the heart, GitHub and Discord", "a.header-chip"],
     ["every button in the search component", "site-search button"],
     ["the search dialog's buttons", "site-search>dialog button"],
   ])("fails an entrance fade on %s", async (_name, target) => {
@@ -3480,7 +3611,7 @@ describe("the landing header's entrance (#266)", () => {
   });
 
   // #352 D16 (the owner, 2026-11-19): the Dox link fades and takes the colour pass; the gear takes the colour pass and does
-  // not fade; the pass paints Dox, GitHub, Discord, Sponsor, gear in that order, once the Dox fade has ended; every chip starts grey.
+  // not fade; the pass paints Dox, heart, GitHub, Discord, gear in that order, once the Dox fade has ended; every chip starts grey.
   describe("the chips' fade and colour pass (#352, D16)", () => {
     const chips = (parts) =>
       css(
@@ -3530,37 +3661,39 @@ describe("the landing header's entrance (#266)", () => {
       ).toBe(true);
     });
 
-    it("fails a Sponsor link with no colour pass of its own (#395)", async () => {
+    it("fails a heart with no colour pass of its own (#398)", async () => {
       await css(
         ENTRANCE_CSS.replace(
-          `${GATE} a.header-chip:not(.dox-link)+a.header-chip+a.header-chip{animation:${entranceInk(3)}}`,
+          `${GATE} a.header-chip:not(.dox-link){animation:${entranceInk(1)}}`,
           "",
         ),
       );
       expect(
-        (await audit()).some((f) => /Sponsor has no colour pass/.test(f)),
+        (await audit()).some((f) => /the heart has no colour pass/.test(f)),
       ).toBe(true);
     });
 
     it.each([
-      ["GitHub", { github: entranceInk(0) }],
-      ["Discord", { discord: entranceInk(0) }],
-      ["Sponsor", { sponsor: entranceInk(2) }],
+      ["the heart", { heart: entranceInk(0) }],
+      ["GitHub", { github: entranceInk(1) }],
+      ["Discord", { discord: entranceInk(2) }],
       ["the gear", { gear: entranceInk(1) }],
       ["Dox", { dox: `${ENTRANCE_FADE_DOX}, ${entranceInk(2)}` }],
     ])("fails a colour pass whose delays are out of order (%s)", async (_name, parts) => {
       await chips(parts);
       expect(
         (await audit()).some((f) =>
-          /not in the order Dox < GitHub < Discord < Sponsor < gear/.test(f),
+          /not in the order Dox < heart < GitHub < Discord < gear/.test(f),
         ),
       ).toBe(true);
     });
 
     it("fails equal delays, as one chip must not be painted with another", async () => {
-      await chips({ discord: entranceInk(1) });
+      await chips({ discord: entranceInk(2) });
       expect(
-        (await audit()).some((f) => /not in the order Dox < GitHub/.test(f)),
+        (await audit()).some((f) =>
+          /not in the order Dox < heart < GitHub/.test(f),
+        ),
       ).toBe(true);
     });
 
@@ -3574,7 +3707,7 @@ describe("the landing header's entrance (#266)", () => {
       expect(await audit()).toEqual([]);
     });
 
-    it("fails a zero --entrance-ink-step, which paints GitHub, Discord, Sponsor and the gear together", async () => {
+    it("fails a zero --entrance-ink-step, which paints the heart, GitHub, Discord and the gear together", async () => {
       await css(
         ENTRANCE_CSS.replace(
           "--entrance-ink-step:.15s",
@@ -3582,7 +3715,9 @@ describe("the landing header's entrance (#266)", () => {
         ),
       );
       expect(
-        (await audit()).some((f) => /not in the order Dox < GitHub/.test(f)),
+        (await audit()).some((f) =>
+          /not in the order Dox < heart < GitHub/.test(f),
+        ),
       ).toBe(true);
     });
 
@@ -3663,7 +3798,7 @@ describe("the Dox page (#309)", () => {
     return doxFailures();
   };
 
-  it("passes a /dox/ that meets every rule, and the 30 pages do not list it", async () => {
+  it("passes a /dox/ that meets every rule, and the 31 pages do not list it", async () => {
     expect(await audit()).toEqual([]);
   });
 

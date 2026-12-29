@@ -1,0 +1,92 @@
+---
+/**
+ * "Who we are" (#398): one panel per owner, side by side, narrowing to one column. Each has the GitHub avatar, the display
+ * name and location from the GitHub profile, and the @login linked to the profile. The facts are `OWNERS` (about.ts).
+ *
+ * The owners are equal partners, so neither is always first. Before the first paint an inline script shuffles the list;
+ * then the page asks GitHub which owner's pull request merged last and puts that one first, and reads each profile's
+ * current location (owner-order.ts). With no script, or with GitHub silent, the built order and locations show. The avatar
+ * loads from github.com, so a new photo shows without a deploy.
+ */
+import { OWNER_ORDER_REPOS, OWNERS } from "../../lib/about";
+import AboutLink from "./AboutLink.astro";
+import "./about.css";
+---
+
+<div class="not-content">
+  <ul class="about-grid owners" data-repos={OWNER_ORDER_REPOS.join(" ")}>
+    {
+      OWNERS.map((owner) => (
+        <li class="gmt-glass about-panel owner" data-login={owner.login}>
+          <img
+            src={`https://github.com/${owner.login}.png?size=192`}
+            alt=""
+            width="96"
+            height="96"
+            loading="lazy"
+            decoding="async"
+          />
+          <div>
+            <p class="owner-name">{owner.name}</p>
+            <p class="location">{owner.location}</p>
+            <AboutLink class="gmt-sonar-focus" href={`https://github.com/${owner.login}`}>
+              @{owner.login}
+            </AboutLink>
+          </div>
+        </li>
+      ))
+    }
+  </ul>
+  <script is:inline>
+    "use strict";
+    // Shuffles the owners before the first paint, so no one is first by default while GitHub is asked who merged last
+    // (owner-order.ts).
+    {
+      const list = document.currentScript.previousElementSibling;
+      const owners = Array.from(list.children);
+      for (let i = owners.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [owners[i], owners[j]] = [owners[j], owners[i]];
+      }
+      list.append(...owners);
+    }
+  </script>
+</div>
+
+<script>
+  import { orderOwnersByLatestMerge, showOwnerLocations } from "../../lib/owner-order";
+
+  const owners = document.querySelector<HTMLElement>(".owners");
+  if (owners) {
+    void orderOwnersByLatestMerge(owners);
+    void showOwnerLocations(owners);
+  }
+</script>
+
+<style>
+  .owner {
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+  }
+  /* The avatar in the same bevelled shape as the panels. */
+  .owner img {
+    flex: none;
+    inline-size: 4rem;
+    block-size: 4rem;
+    border-radius: var(--gmt-radius-sm);
+    corner-shape: bevel;
+    background: var(--gmt-fill-subtle);
+  }
+  .owner p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .owner-name {
+    color: var(--gmt-ice);
+  }
+  .owner a {
+    color: var(--gmt-spring-ink);
+    overflow-wrap: anywhere;
+  }
+</style>

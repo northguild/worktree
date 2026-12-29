@@ -10,7 +10,7 @@ starlight-tabs .tab > [role="tab"] {
 }
 
 /*
- * The header's icon chip (plan #266, D4): the GitHub, Discord and Sponsor links (SocialIcons.astro), the Dox link and the
+ * The header's icon chip (plan #266, D4): the heart, GitHub and Discord links (SocialIcons.astro), the Dox link and the
  * settings gear (SettingsControl.astro) share it, so the five controls are one size and cannot drift apart. A chip with the same reach as
  * northguild.dev's icon button (0.5em of padding round a 1.25em glyph); the negative margin keeps the larger target from
  * spreading the header row. Hover and focus are changes of colour and of the chip's fill and border, not of position, so
@@ -77,14 +77,16 @@ starlight-tabs .tab > [role="tab"] {
   vector-effect: non-scaling-stroke;
 }
 
-/* The link is the current page on /dox (`aria-current="page"`, set by Header.astro and MobileMenuFooter.astro). A 2px bar
+/* The Dox link is the current page on /dox and the heart on /about/ (`aria-current="page"`, set by Header.astro, SocialIcons.astro and MobileMenuFooter.astro). A 2px bar
    along its bottom edge marks it, so the state is not colour alone (WCAG 2.2 SC 1.4.1). It is drawn over the box, never
-   part of it, so the link is the size of its neighbours on every page; and it exists on /dox only, as a border reserved
+   part of it, so the link is the size of its neighbours on every page; and it exists on those pages only, as a border reserved
    everywhere would show on all pages in forced colours. A border survives forced colours, so the bar stays visible there. */
-.dox-link {
+.dox-link,
+.header-chip[aria-current="page"] {
   position: relative;
 }
-.dox-link[aria-current="page"]::after {
+.dox-link[aria-current="page"]::after,
+.header-chip[aria-current="page"]::after {
   content: "";
   position: absolute;
   inset-inline: 0.25em;
@@ -395,11 +397,11 @@ a:not(:where(.not-content *, .sl-anchor-link, .sl-link-button)) {
  * grey, then a second sweep paints the app's primary colour. Two passes, both CSS, both after the hero copy's model
  * (`hero-copy-in`, Hero.astro):
  *   1. "/ worktree vX.Y.Z", the search button and the Dox link fade up, left to right: they are this site's own. The shield,
- *      the "NorthGuild" wordmark (a.wordmark), GitHub, Discord, Sponsor and the settings gear are northguild.dev's, so they
+ *      the "NorthGuild" wordmark (a.wordmark), the heart, GitHub, Discord and the settings gear are northguild.dev's, so they
  *      do not move; they are on screen from the first paint;
  *   2. every chip starts in northguild.dev's resting icon colour (--gmt-ice-dim): the Dox link from the start of its fade,
- *      the other four from the first paint. Once the Dox link's fade has ended, the colour pass paints Dox, GitHub, Discord,
- *      Sponsor and the gear into --sl-color-text-accent one after another, in the order they stand, so one animation at a time
+ *      the other four from the first paint. Once the Dox link's fade has ended, the colour pass paints Dox, the heart, GitHub,
+ *      Discord and the gear into --sl-color-text-accent one after another, in the order they stand, so one animation at a time
  *      drives a chip's colour. The Dox link's fade ends at 1.2s (0.6s + 0.6s) and the pass starts at 1.4s.
  * This closes #309's question Q8, whether the Dox link should enter (docs/README.md).
  * Only opacity, transform and colour animate. The `backwards` fill holds the first frame during the delay and releases
@@ -407,7 +409,7 @@ a:not(:where(.not-content *, .sl-anchor-link, .sl-link-button)) {
  * opacity 0 outside a keyframe, and everything is inside the no-preference query, so a visitor who asks for no motion,
  * or a page whose script failed, simply gets the finished header. audit-dist.mjs holds each of those to the build, and
  * (entranceCssFindings) the order: Dox with a fade and a colour pass, the gear with a colour pass and no fade, and the
- * pass's delays rising Dox < GitHub < Discord < Sponsor < gear.
+ * pass's delays rising Dox < heart < GitHub < Discord < gear.
  */
 @media (prefers-reduced-motion: no-preference) {
   /* Every number of the entrance, in one place (D9). The delays are the hero copy's own first two (0.3s, 0.45s) and one
@@ -449,7 +451,7 @@ a:not(:where(.not-content *, .sl-anchor-link, .sl-link-button)) {
       header-entrance-ink var(--entrance-ink-duration) ease-out
       var(--entrance-ink-start) backwards;
   }
-  /* GitHub, Discord, Sponsor and the gear do not fade: grey from the first paint, painted in the order they stand: each
+  /* The heart, GitHub, Discord and the gear do not fade: grey from the first paint, painted in the order they stand: each
      link is the chip after the one before it. */
   :root:not([data-entrance-off])
     .header[data-landing-entrance]
@@ -490,5 +492,17 @@ a:not(:where(.not-content *, .sl-anchor-link, .sl-link-button)) {
     from {
       color: var(--gmt-ice-dim);
     }
+  }
+}
+
+/* ---- Focus in forced colours ----
+ * The vendored `.gmt-sonar-focus` and `.gmt-icon-button` rings are box-shadows with `outline: none`, and forced colours
+ * drop box-shadows, which would leave a link with no focus indicator. An outline in the system's text colour takes over.
+ */
+@media (forced-colors: active) {
+  .gmt-sonar-focus:focus-visible,
+  .gmt-icon-button:focus-visible {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
   }
 }

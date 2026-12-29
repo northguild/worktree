@@ -1,0 +1,29 @@
+---
+/**
+ * "Our projects" (#398): the other NorthGuild sites, northguild.dev first, then GMT (`OTHER_PROJECTS` in about.ts). Each has
+ * its line, a "Visit" (northguild.dev) or "Docs" (GMT) button and a "GitHub" button. The first stays in this tab, as the
+ * header's NorthGuild link does, since both are northguild.dev's own; GitHub opens a new tab.
+ */
+import { OTHER_PROJECTS } from "../../lib/about";
+import AboutLink from "./AboutLink.astro";
+import "./about.css";
+---
+
+<div class="not-content about-grid">
+  {
+    OTHER_PROJECTS.map((project) => (
+      <div class="gmt-glass about-panel">
+        <h3>{project.name}</h3>
+        <p>{project.description}</p>
+        <p class="about-actions">
+          <AboutLink class="gmt-button gmt-sonar-focus" href={project.href} newTab={false} about={project.hrefLabel === "Docs" ? `for ${project.name}` : project.name}>
+            {project.hrefLabel}
+          </AboutLink>
+          <AboutLink class="gmt-button gmt-sonar-focus" href={project.githubHref} about={`${project.name} on GitHub`}>
+            GitHub
+          </AboutLink>
+        </p>
+      </div>
+    ))
+  }
+</div>

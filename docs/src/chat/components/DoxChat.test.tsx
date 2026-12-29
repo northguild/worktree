@@ -545,7 +545,7 @@ describe("DoxChat -- the hub's status line", () => {
     render(<DoxChat />);
 
     expect(
-      screen.getByText(/^Dox \/\/ 30 pages · \d+ sections indexed$/),
+      screen.getByText(/^Dox \/\/ 31 pages · \d+ sections indexed$/),
     ).toBeInTheDocument();
   });
 });

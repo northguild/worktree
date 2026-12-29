@@ -1,0 +1,36 @@
+---
+/**
+ * A link of the About page (#398). With `newTab` (the default) it opens a new tab and says so in its accessible name, as
+ * the header's icons do: the screen-reader text after the visible label is `about` (what the short label leaves out, such
+ * as "on GitHub"), then "(opens in a new tab)". The name keeps the visible label first (WCAG 2.2 SC 2.5.3). `newTab={false}`
+ * is for a page of this site.
+ */
+import "./about.css";
+
+interface Props {
+  href: string;
+  class?: string;
+  /** Opens a new tab; false for a page of this site. */
+  newTab?: boolean;
+  /** Context the visible label leaves out, read after it. */
+  about?: string;
+}
+
+const { href, class: className, newTab = true, about } = Astro.props;
+---
+
+<a
+  href={href}
+  class={className}
+  target={newTab ? "_blank" : undefined}
+  rel={newTab ? "noopener noreferrer" : undefined}
+>
+  <slot />{
+    (about || newTab) && (
+      <span class="about-hidden">
+        {about ? ` ${about}` : ""}
+        {newTab ? " (opens in a new tab)" : ""}
+      </span>
+    )
+  }
+</a>

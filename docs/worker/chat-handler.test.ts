@@ -1010,13 +1010,13 @@ describe("the frozen legacy prompt", () => {
     const order = [
       "## Linking rules — follow exactly",
       "Valid doc routes:\n",
-      `## Worktree CLI Skill Guide\n\n${SKILL}\n\n## Documentation\n\n### Docs: src/content/docs/changelog.mdx`,
+      `## Worktree CLI Skill Guide\n\n${SKILL}\n\n## Documentation\n\n### Docs: src/content/docs/about.mdx`,
     ].map((part) => legacy.indexOf(part));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     for (const route of BUILT.routes)
       expect(legacy).toContain(`\n  ${route}\n`);
-    expect(legacy.match(/^### Docs: /gm)).toHaveLength(30);
+    expect(legacy.match(/^### Docs: /gm)).toHaveLength(31);
   });
 
   it("carries no retrieval wording: no standing order section, no refusal instruction", () => {

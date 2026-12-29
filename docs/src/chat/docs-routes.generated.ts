@@ -3,6 +3,7 @@
 
 export const VALID_DOC_ROUTES: ReadonlySet<string> = new Set([
   "/",
+  "/about/",
   "/changelog/",
   "/commands/",
   "/commands/branch/",
@@ -36,6 +37,6 @@ export const VALID_DOC_ROUTES: ReadonlySet<string> = new Set([
 
 /** What the Worker indexes: the hub's status line reads it. */
 export const CORPUS_COUNTS: { pages: number; chunks: number } = {
-  pages: 30,
-  chunks: 232,
+  pages: 31,
+  chunks: 233,
 };

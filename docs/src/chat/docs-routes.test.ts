@@ -35,12 +35,13 @@ const OLD_ROUTES = [
 ];
 
 // Pages added since the move, which have no old route: the Rex Sessions guide (#270), the `rename`
-// command page (#272) and the custom issue provider guide (#357).
+// command page (#272), the custom issue provider guide (#357) and the About page (#398).
 const ADDED_ROUTES = [
   "/guides/rex-sessions/",
   "/commands/rename/",
   "/guides/custom-issue-provider/",
   "/commands/claude-hook/",
+  "/about/",
 ];
 
 function toNewRoute(old: string): string {
@@ -55,7 +56,7 @@ describe("VALID_DOC_ROUTES", () => {
 
     expect(OLD_ROUTES).toHaveLength(26);
     expect(mapped).toHaveLength(26);
-    expect(expected).toHaveLength(30);
+    expect(expected).toHaveLength(31);
     expect([...VALID_DOC_ROUTES].sort()).toEqual(expected);
   });
 });

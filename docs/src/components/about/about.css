@@ -1,0 +1,71 @@
+/*
+ * The About page's layout (#398), shared by its four components: one panel, one grid, one row of buttons. Panels are
+ * `.gmt-glass` (full border, bevelled corners), buttons are `.gmt-button`, both from the vendored primitives. The grids
+ * fall to one column on a phone without a media query. No name here says "sponsor": ad blockers hide elements named
+ * that way, so the section is `support` (about.mdx).
+ */
+.about-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+
+.about-panel {
+  --gmt-blur: 4px;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  color: var(--gmt-ice-dim);
+}
+.about-panel h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+  color: var(--gmt-ice);
+}
+.about-panel p {
+  margin: 0 0 1rem;
+}
+
+/* A panel's buttons sit along its bottom edge, so a row of panels lines up. */
+.about-actions {
+  margin: auto 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.about-panel p.about-actions {
+  margin: auto 0 0;
+}
+
+.about-panel .gmt-button {
+  display: inline-block;
+  padding: 0.4rem 1rem;
+  color: var(--gmt-ice);
+  text-decoration: none;
+}
+.about-panel .gmt-button:hover,
+.about-panel .gmt-button:focus-visible {
+  color: var(--gmt-spring-ink);
+}
+
+/* `not-content` keeps the prose link colour out, so a plain link (the share link without a script) takes the site's. */
+.about-panel a:not(.gmt-button) {
+  color: var(--gmt-spring-ink);
+}
+
+/* Text for a screen reader only: the new-tab wording and the context a short button label leaves out. */
+.about-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

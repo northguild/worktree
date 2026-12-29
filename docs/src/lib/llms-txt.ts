@@ -23,8 +23,11 @@ export interface LlmsPage {
 /** `404.md` is in the content collection (it makes the custom 404) but is not a page of the site. */
 const NOT_FOUND_PATH = "404";
 
-/** llmstxt.org's `## Optional` holds links an agent can skip when context is short (D9): the changelog is history. */
-const OPTIONAL_PATHS = new Set(["changelog"]);
+/**
+ * llmstxt.org's `## Optional` holds links an agent can skip when context is short (D9): the changelog is history, and
+ * the About page (#398) is who builds the tool, not how to use it. Listed in this order, About last, as on GMT's docs.
+ */
+const OPTIONAL_PATHS = ["changelog", "about"];
 
 function itemOf({
   path,
@@ -40,8 +43,12 @@ export function renderLlmsTxt(pages: LlmsPage[]): string {
     .filter(({ path }) => path !== NOT_FOUND_PATH)
     // The root page first, then alphabetical, so the file is stable between builds.
     .sort((a, b) => a.path.localeCompare(b.path));
-  const optional = entries.filter(({ path }) => OPTIONAL_PATHS.has(path));
-  const documentation = entries.filter(({ path }) => !OPTIONAL_PATHS.has(path));
+  const optional = OPTIONAL_PATHS.flatMap((path) =>
+    entries.filter((entry) => entry.path === path),
+  );
+  const documentation = entries.filter(
+    ({ path }) => !OPTIONAL_PATHS.includes(path),
+  );
   return [
     `# ${SITE_NAME}`,
     "",

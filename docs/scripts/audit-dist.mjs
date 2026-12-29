@@ -6,17 +6,17 @@
  *
  * Per page: a unique `<meta name="description">` of at most 155 characters; one `<link rel="canonical">` in the D3
  * form; Open Graph and Twitter tags; JSON-LD of the right types (`BreadcrumbList` only on a nested page, D10); and
- * no Dox code, which loads on `/dox/` alone (#309, below). Per site: a sitemap listing exactly the 30 URLs, a
+ * no Dox code, which loads on `/dox/` alone (#309, below). Per site: a sitemap listing exactly the 31 URLs, a
  * `404.html`, a landing at the root (a heading and a "Get started" link to /getting-started/), and no `shuding/nextra` string anywhere.
  *
  * Also per page (phase 8): the "Last updated" date equals `git log --follow -1` for the page's source file (D11). It
- * applies to the 30 pages only; `404.html` is not one of them and has none. Phase 15 turns it around on the landing,
+ * applies to the 31 pages only; `404.html` is not one of them and has none. Phase 15 turns it around on the landing,
  * which has no footer: the root must carry no date. No page carries an "Edit page" link to GitHub (the user,
  * 2026-11-04, replacing phase 8's edit links; gmt's docs have none either); no page carries the project line the
  * footer once had (licence, CLI version, maintainers); and no page shows the northguild organisation's GitHub avatar,
  * the second logo the footer once carried beside the header's mark; no id appears twice on a page; and the landing has one
  * link action ("Get started"), one "Ask Dox" link to /dox/, and no section below the hero. Per site: `llms.txt`
- * (D13) is a llmstxt.org file listing the same 30 URLs, each with a title and the page's own description.
+ * (D13) is a llmstxt.org file listing the same 31 URLs, each with a title and the page's own description.
  *
  * Also (phase 9, accessibility): every button has an accessible name (an icon-only one needs an `aria-label`, an
  * `aria-labelledby` or a `title`), and a name that stands beside visible text contains it (WCAG 2.5.3); every
@@ -27,7 +27,7 @@
  *
  * Also (phase 13, the product header and the spring theme): every page's header has the two NorthGuild links of D17 (the
  * mark and "NorthGuild" to https://northguild.dev/, "worktree" to /worktree/), each named by its own visible text, and the
- * GitHub, Discord and Sponsor icon links (#395 added Sponsor), each opening in a new tab and saying so in its name; every `<svg>` is either hidden from
+ * GitHub and Discord icon links, each opening in a new tab and saying so in its name, and the heart (#398) to the About page, in the same tab, named "About and sponsor"; every `<svg>` is either hidden from
  * assistive technology or named (a decorative graphic is never announced); `404.html` speaks git (`fatal: ...`); and no
  * cyan reaches a rule or file the site uses (see `cyanFindings`: the `--gmt-cyan*` variables and their literal colours
  * from the vendored tokens, in the built CSS, the HTML and the scripts).
@@ -47,7 +47,7 @@
  * joined by GMT's ` · ` (the user, 2026-11-04, replacing Starlight's default ` | `), or its `og:title` alone where that
  * already names the site.
  *
- * Also (#286 phase 5, D6, D9, the share cards): `auditShare` runs on the 30 pages, the 404 and `/dox/`, one failure line per
+ * Also (#286 phase 5, D6, D9, the share cards): `auditShare` runs on the 31 pages, the 404 and `/dox/`, one failure line per
  * rule. `og:image` is exactly `https://northguild.dev/worktree/og/<key>.png?v=<12 lowercase hex>`; the hash is the first 12
  * hex characters of the built file's SHA-256; the file is a PNG by its own header (a JPEG fails), 1200×630, at most 307,200
  * bytes (WhatsApp skips a preview over 300 KB); `og:image:type` is `image/png` and `og:image:width` and `:height` say
@@ -68,7 +68,7 @@
  * stylesheet hides them under `html:not([data-aura])`; the one inline script that sets `data-aura` is on the landing and on no
  * other page, so the controls show on the landing alone.
  *
- * Also (#352, D1): in every page's and the 404's `<header>` the right group reads Dox, GitHub, Discord, Sponsor (#395), then
+ * Also (#352, D1): in every page's and the 404's `<header>` the right group reads Dox, the heart (#398), GitHub, Discord, then
  * the gear, and (phase 12) the gear is in no element hidden below `md` (`sl-hidden`, `hidden`, `display: none`): it shows at every width.
  * (Phase 13) In the built CSS, the rule that hides the right group's other chips below 50rem exists and excludes
  * `:not([data-settings-control])`, and no rule hides the gear; and every page's inline script after the controls sets Mute's
@@ -82,21 +82,21 @@
  * scoped to `[data-landing-entrance]` and gated by `:not([data-entrance-off])`, with no `forwards` or `both` fill; the
  * keyframes animate only opacity, transform and color; and the fade never targets `.wordmark`, `.title-wrapper` or
  * `header-chip`, and on search only `site-search > button[data-open-modal]`. (#352, D16) The Dox link has a fade and a
- * colour pass, the settings gear a colour pass and no fade, GitHub, Discord and Sponsor a colour pass, the colour pass starts
+ * colour pass, the settings gear a colour pass and no fade, the heart, GitHub and Discord a colour pass, the colour pass starts
  * after the Dox fade has ended, every chip starts from northguild.dev's grey (`--gmt-ice-dim`), and the passes' delays
- * rise in the order Dox < GitHub < Discord < Sponsor < gear.
+ * rise in the order Dox < heart < GitHub < Discord < gear.
  *
  * Also (plan 287, D5): every file under `_astro/` has a hash of five or more characters in its name, because
  * `docs/deploy/_headers` serves that folder `immutable` for a year.
  *
- * Also (#309 phase 1, the Dox page): `/dox/` is not one of the 30 pages and gets rules of its own (`auditDox`). It is built
+ * Also (#309 phase 1, the Dox page): `/dox/` is not one of the 31 pages and gets rules of its own (`auditDox`). It is built
  * (`dox/index.html`), `noindex`, listed in neither the sitemap nor `llms.txt`, and shaped as D6 says: the inline script that
  * sets `data-dox-shell`, exactly one `astro-island`, `<title>` `Dox · @northguild/worktree`, the site header, named
  * controls, no footer (the page is the chat), every graphic hidden or named. No other page or the
  * 404 loads Dox code: the island's chunk, or the stylesheet that carries the hive.
  *
  * Also (#309 phase 4, D2, the links to /dox/): the chat is a page, and its entry points are plain links. On every page and
- * the 404 the `<header>` has one link to /worktree/dox/ named "Chat with Dox", first in the right group; it carries `aria-current="page"` on /dox/ and nowhere else; every page with a sidebar (the 30 but the
+ * the 404 the `<header>` has one link to /worktree/dox/ named "Chat with Dox", first in the right group; it carries `aria-current="page"` on /dox/ and nowhere else; every page with a sidebar (the 31 but the
  * landing) has a mobile menu (`mobile-preferences`), and the menu has the same link before the social icons; and the landing
  * has one "Ask Dox" link to /worktree/dox/ and no "Ask Dox" button. The launcher, the bubble and the shortcut are gone,
  * so their rules are too; "Dox code on /dox/ alone" (`auditDox`) is what keeps the chat from loading elsewhere.
@@ -195,7 +195,7 @@ const CARD_URL = new RegExp(
 
 /**
  * The share-card rules (#286 D6, D9) for one page's HTML, as failure rules without a page prefix. `key` is the card the
- * page must name: its path (`commands/branch`), or `site` for the landing, the 404 and `/dox/`. A page of the 30 reaches it
+ * page must name: its path (`commands/branch`), or `site` for the landing, the 404 and `/dox/`. A page of the 31 reaches it
  * from `auditPage`, the 404 from `auditSite` and `/dox/` from `auditDox`, because those two have rule sets of their own.
  */
 function auditShare(html, dist, key) {
@@ -328,7 +328,7 @@ function auditIcons(html, dist) {
 const LLMS_TXT_URL = `${ORIGIN}llms.txt`;
 
 /**
- * D8: each of the 30 pages links its llms.txt exactly once, as `rel="describedby" type="text/plain"` with the absolute
+ * D8: each of the 31 pages links its llms.txt exactly once, as `rel="describedby" type="text/plain"` with the absolute
  * URL, and the file is in the build. The 404 is not a page of the site and carries none (auditNotFound).
  */
 function auditDescribedBy(html, dist) {
@@ -392,11 +392,12 @@ const defaultExpectedDate = (path) => {
 export const SITE_DEFAULT_DESCRIPTION =
   "Docs for worktree, an open-source CLI that manages git worktrees: one per branch or issue, with env files copied and your editor opened.";
 
-// The 30 pages: the 24 old routes at 2633f3a, the two #238 added (5c741ee) under D17 (2026-11-04), the Rex Sessions guide (#270) and the `rename` command page (#272) and the custom issue provider guide (#357) and the `claude-hook` command page (#279): /docs becomes the landing at the root,
+// The 31 pages: the About page (#398) and the 24 old routes at 2633f3a, the two #238 added (5c741ee) under D17 (2026-11-04), the Rex Sessions guide (#270) and the `rename` command page (#272) and the custom issue provider guide (#357) and the `claude-hook` command page (#279): /docs becomes the landing at the root,
 // /docs/getting-started becomes /getting-started/, and every other /docs/<p> becomes /<p>/. Written out, not
 // derived from the content collection, so a page added or lost by accident fails here.
 export const PAGE_PATHS = Object.freeze([
   "",
+  "about",
   "changelog",
   "commands",
   "commands/branch",
@@ -485,12 +486,14 @@ const NORTHGUILD_HREF = "https://northguild.dev/";
 const PRODUCT_HREF = "/worktree/";
 // The community links of northguild.dev's Header.astro at ade22a5, GitHub going to this project's repository (#350),
 // and the wording the header must use for a link that opens a new tab ("(opens in a new tab)", the same as northguild.dev).
-// #395 added the Sponsor heart after Discord, to NorthGuild's Open Collective page (northguild.dev's, at a6b9e96).
 const COMMUNITY_LINKS = Object.freeze([
   { href: "https://github.com/northguild/worktree", names: "GitHub" },
   { href: "https://discord.gg/TdvQdP3t5a", names: "Discord" },
-  { href: "https://opencollective.com/northguild", names: "Sponsor" },
 ]);
+// #398: the heart is first of the three icon links and goes to this site's About page in the same tab. Its name and its
+// tooltip are both "About and sponsor"; no class, id or data attribute of the header or the page carries that word.
+const ABOUT_HREF = "/worktree/about/";
+const ABOUT_NAME = "About and sponsor";
 const NEW_TAB_WORDING = "(opens in a new tab)";
 // The northguild organisation's GitHub avatar, at any size (phase 15: one logo, the header's).
 const ORG_AVATAR = /^https:\/\/github\.com\/northguild\.png(\?|$)/;
@@ -563,7 +566,7 @@ function hiddenAncestor(fragment, at) {
  * The header's links (WCAG 4.1.2 name, 2.5.3 label in name): the two NorthGuild links exist, resolve where D17 says and
  * are named by their own text; the community icons open in a new tab, say so, and carry `rel=noopener`.
  */
-function auditHeader(html, where, { onDox = false } = {}) {
+function auditHeader(html, where, { onDox = false, onAbout = false } = {}) {
   const failures = [];
   const fail = (rule) => failures.push(`${where}: header: ${rule}`);
   const header = headerOf(html);
@@ -623,8 +626,44 @@ function auditHeader(html, where, { onDox = false } = {}) {
       fail(`the ${names} link has no rel="noopener"`);
   }
 
-  // #352, D1: the reading and keyboard order is Dox, GitHub, Discord, Sponsor (#395), then the settings gear, last in the
-  // right group.
+  // #398: the heart is one link to the About page, in the same tab (no target, no rel), named and titled "About and sponsor",
+  // and the current page on /about/ alone.
+  const hearts = links.filter((l) => l.attrs.href === ABOUT_HREF);
+  if (hearts.length !== 1)
+    fail(
+      `${hearts.length} links to ${ABOUT_HREF}, expected exactly 1 (the heart)`,
+    );
+  else {
+    const [heart] = hearts;
+    const name = named(heart);
+    if (name !== ABOUT_NAME)
+      fail(`the heart is named "${name}", expected "${ABOUT_NAME}"`);
+    if ((heart.attrs.title ?? "") !== ABOUT_NAME)
+      fail(
+        `the heart's title is "${heart.attrs.title ?? ""}", expected "${ABOUT_NAME}"`,
+      );
+    if (heart.attrs.target !== undefined)
+      fail(
+        `the heart has target="${heart.attrs.target}", expected the same tab`,
+      );
+    if (heart.attrs.rel !== undefined)
+      fail(
+        `the heart has rel="${heart.attrs.rel}", expected none (a page of this site)`,
+      );
+    const current = heart.attrs["aria-current"];
+    if (onAbout && current !== "page")
+      fail(`the heart has no aria-current="page" on /about/`);
+    if (!onAbout && current !== undefined)
+      fail(`the heart carries aria-current="${current}" off /about/`);
+  }
+  for (const link of links)
+    if (/sponsor/i.test(`${link.attrs.class ?? ""} ${link.attrs.id ?? ""}`))
+      fail(
+        `a header link has "sponsor" in its class or id (${link.attrs.href})`,
+      );
+
+  // #352, D1 and #398: the reading and keyboard order is Dox, the heart, GitHub, Discord, then the settings gear, last in
+  // the right group.
   // The gear is the header's one `<button>` named "Settings"; it opens a native popover, so it needs a `popovertarget`,
   // and that must name a `[popover]` that is on the page.
   const githubAt = links.find(
@@ -633,9 +672,7 @@ function auditHeader(html, where, { onDox = false } = {}) {
   const discordAt = links.find(
     (l) => l.attrs.href === COMMUNITY_LINKS[1].href,
   )?.at;
-  const sponsorAt = links.find(
-    (l) => l.attrs.href === COMMUNITY_LINKS[2].href,
-  )?.at;
+  const heartAt = hearts[0]?.at;
   const gears = [...header.matchAll(/<button\b([^>]*)>/g)]
     .map((m) => ({ at: m.index, attrs: attributes(m[1]) }))
     .filter((b) => (b.attrs["aria-label"] ?? "").trim() === SETTINGS_NAME);
@@ -664,10 +701,10 @@ function auditHeader(html, where, { onDox = false } = {}) {
     if (
       (githubAt !== undefined && gear.at < githubAt) ||
       (discordAt !== undefined && gear.at < discordAt) ||
-      (sponsorAt !== undefined && gear.at < sponsorAt)
+      (heartAt !== undefined && gear.at < heartAt)
     )
       fail(
-        `the "${SETTINGS_NAME}" gear comes before GitHub, Discord or Sponsor, expected it last in the right group`,
+        `the "${SETTINGS_NAME}" gear comes before the heart, GitHub or Discord, expected it last in the right group`,
       );
   }
   // #352 phase 12: the gear is the only control that shows below md, so none of its ancestors may be the element Starlight
@@ -676,7 +713,7 @@ function auditHeader(html, where, { onDox = false } = {}) {
     fail(
       `the "${SETTINGS_NAME}" gear is inside an element hidden below md, expected it in the bar at every width`,
     );
-  // #309 phase 4, D2: Dox first in the right group, so ahead of GitHub, Discord, Sponsor and the gear.
+  // #309 phase 4, D2: Dox first in the right group, so ahead of the heart, GitHub, Discord and the gear.
   const doxLinks = links.filter((l) => l.attrs.href === DOX_HREF);
   if (doxLinks.length !== 1)
     fail(`${doxLinks.length} links to ${DOX_HREF}, expected exactly 1`);
@@ -688,11 +725,12 @@ function auditHeader(html, where, { onDox = false } = {}) {
         `the link to ${DOX_HREF} is named "${name}", expected "${DOX_LINK_NAME}"`,
       );
     if (
+      (heartAt !== undefined && dox.at > heartAt) ||
       (githubAt !== undefined && dox.at > githubAt) ||
       (gears.length === 1 && dox.at > gears[0].at)
     )
       fail(
-        "the Dox link comes after GitHub or the gear, expected it first in the right group",
+        "the Dox link comes after the heart, GitHub or the gear, expected it first in the right group",
       );
     const current = dox.attrs["aria-current"];
     if (onDox && current !== "page")
@@ -702,19 +740,15 @@ function auditHeader(html, where, { onDox = false } = {}) {
   }
   if (githubAt !== undefined && discordAt !== undefined && githubAt > discordAt)
     fail("the GitHub link comes after the Discord link, expected it before");
-  if (
-    discordAt !== undefined &&
-    sponsorAt !== undefined &&
-    discordAt > sponsorAt
-  )
-    fail("the Sponsor link comes before the Discord link, expected it after");
+  if (heartAt !== undefined && githubAt !== undefined && heartAt > githubAt)
+    fail("the heart comes after the GitHub link, expected it before");
   return failures;
 }
 
 /**
  * The mobile menu (Starlight's `mobile-preferences`, on the pages with a sidebar) repeats the Dox link before the social
- * icons, because below 50rem the header shows only the gear and Dox, GitHub, Discord and Sponsor are left to the menu (gmt's MobileMenuFooter.astro). Every one of
- * the 30 pages but the landing has a sidebar, so the caller says where a menu must be (`required`) and a page there with
+ * icons, because below 50rem the header shows only the gear and Dox, the heart, GitHub and Discord are left to the menu (gmt's MobileMenuFooter.astro). Every one of
+ * the 31 pages but the landing has a sidebar, so the caller says where a menu must be (`required`) and a page there with
  * none fails: a probe that stopped matching the build would otherwise skip the rule on every page and pass. The class is
  * matched as a token, not as the start of the attribute. The landing, the 404 and /dox/ have no menu to check.
  */
@@ -745,10 +779,70 @@ function auditMobileMenu(html, where, { required = false } = {}) {
       `the link to ${DOX_HREF} is named "${name}", expected "${DOX_LINK_NAME}"`,
     );
   const github = menu.indexOf(COMMUNITY_LINKS[0].href);
+  const heart = menu.indexOf(`href="${ABOUT_HREF}"`);
+  if (heart === -1)
+    fail(`no link to ${ABOUT_HREF}, expected the heart in the menu`);
+  else if (link.at > heart)
+    fail(
+      "the Dox link comes after the heart, expected it before the social icons",
+    );
+  if (github !== -1 && heart !== -1 && heart > github)
+    fail(
+      "the heart comes after GitHub in the menu, expected it first of the icons",
+    );
   if (github !== -1 && link.at > github)
     fail(
       "the Dox link comes after the social icons, expected it before the social icons",
     );
+  return failures;
+}
+
+/**
+ * #398: the About page. Ad blockers hide an element named `sponsor-*`, so no tag on the page, header included, may carry
+ * the word in a class, an id, a `data-*` attribute, an `aria-labelledby` or `aria-describedby` target or a `#fragment`
+ * href. The words on the page and in aria-labels are not names and stay. "Sponsor us" keeps the id `support-us`, and the
+ * contents list links to it.
+ */
+function auditAbout(html, where) {
+  const failures = [];
+  const fail = (rule) => failures.push(`${where}: about: ${rule}`);
+  const body = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, "");
+  for (const [tag] of body.matchAll(/<[a-zA-Z][^>]*>/g)) {
+    const attrs = attributes(
+      tag.replace(/^<[a-zA-Z][\w-]*/, "").replace(/\/?>$/, ""),
+    );
+    for (const [name, value] of Object.entries(attrs)) {
+      const named =
+        [
+          "class",
+          "id",
+          "aria-labelledby",
+          "aria-describedby",
+          "aria-controls",
+          "for",
+        ].includes(name) ||
+        name.startsWith("data-") ||
+        (name === "href" && String(value).includes("#"));
+      if (
+        named &&
+        /sponsor/i.test(
+          `${name === "href" ? String(value).split("#")[1] : value}`,
+        )
+      )
+        fail(
+          `${name}="${value}" names an element after "sponsor", expected a name like support-us`,
+        );
+      if (named && name.startsWith("data-") && /sponsor/i.test(name))
+        fail(`the attribute ${name} names an element after "sponsor"`);
+    }
+  }
+  const heading = tagsOf(html, "h2").find((t) => t.id === "support-us");
+  if (heading === undefined)
+    fail('no <h2 id="support-us"> for the "Sponsor us" section');
+  if (!html.includes('href="#support-us"'))
+    fail("the contents list has no link to #support-us");
+  if (/heading-id/.test(html))
+    fail("the heading-id comment is still on the page");
   return failures;
 }
 
@@ -1418,7 +1512,7 @@ export function seconds(expression, properties) {
 /**
  * Which chip of the right group a rule's selector names, in the built CSS: the Dox link (`.dox-link`), the gear
  * (`.settings-toggle`), or a link counted by the chips after the first that is not Dox (`...:not(.dox-link)`): none is
- * GitHub, one (`+a.header-chip`) is Discord, two is Sponsor (#395). Undefined for anything else.
+ * the heart (#398), one (`+a.header-chip`) is GitHub, two is Discord. Undefined for anything else.
  */
 function chipRole(selector) {
   const sel = selector.replace(/\s+/g, "");
@@ -1427,19 +1521,19 @@ function chipRole(selector) {
     return "the Dox link";
   if (sel.includes("header-chip") && sel.includes(":not(.dox-link)")) {
     const after = sel.slice(sel.indexOf(":not(.dox-link)"));
-    return ["GitHub", "Discord", "Sponsor"][
+    return ["the heart", "GitHub", "Discord"][
       (after.match(/[+~]/g) ?? []).length
     ];
   }
   return undefined;
 }
 
-/** The colour pass's order (#352, D16; #395 added Sponsor): the order the chips stand in. */
+/** The colour pass's order (#352, D16; #398 put the heart first): the order the chips stand in. */
 const CHIP_ORDER = [
   "the Dox link",
+  "the heart",
   "GitHub",
   "Discord",
-  "Sponsor",
   "the settings gear",
 ];
 
@@ -1463,10 +1557,10 @@ function entranceAnimations(value) {
 }
 
 /**
- * The landing header's chips (#352, D16): the Dox link fades and takes the colour pass; GitHub, Discord, Sponsor and the gear take the
+ * The landing header's chips (#352, D16): the Dox link fades and takes the colour pass; the heart, GitHub, Discord and the gear take the
  * colour pass and do not fade (they are northguild.dev's); the pass starts once the Dox fade has ended; every chip starts
  * from northguild.dev's resting grey (the `header-entrance-ink` keyframe's first frame, `--gmt-ice-dim`, held by the
- * `backwards` fill); and the pass's delays rise Dox < GitHub < Discord < Sponsor < gear, the order the chips stand in.
+ * `backwards` fill); and the pass's delays rise Dox < heart < GitHub < Discord < gear, the order the chips stand in.
  */
 function chipFindings(chips, properties, inkKeyframe) {
   const findings = [];
@@ -1493,7 +1587,7 @@ function chipFindings(chips, properties, inkKeyframe) {
     );
     if (!ordered)
       findings.push(
-        `the colour pass's delays are not in the order Dox < GitHub < Discord < Sponsor < gear (${CHIP_ORDER.map((role, k) => `${role} ${delays[k]}s`).join(", ")})`,
+        `the colour pass's delays are not in the order Dox < heart < GitHub < Discord < gear (${CHIP_ORDER.map((role, k) => `${role} ${delays[k]}s`).join(", ")})`,
       );
   }
   const dox = chips.get("the Dox link");
@@ -1580,7 +1674,7 @@ export async function entranceCssFindings(dist) {
               `${where} keeps an end state (forwards/both), expected backwards`,
             );
           if (value.includes("header-entrance-fade")) {
-            // The shield and wordmark are static, GitHub, Discord and Sponsor do not fade, and the search fade is the open
+            // The shield and wordmark are static, the heart, GitHub and Discord do not fade, and the search fade is the open
             // button alone (the dialog inside <site-search> holds buttons that would replay each time it opens).
             if (/\.wordmark|\.title-wrapper|header-chip/.test(selector))
               findings.push(
@@ -1915,10 +2009,13 @@ async function auditPage(path, dist, descriptions, options) {
   failures.push(...auditThemeControl(html, label(path)));
   failures.push(...auditSoundControl(html, label(path)));
   failures.push(...auditAura(html, label(path), path === ""));
-  failures.push(...auditHeader(html, label(path)));
+  failures.push(
+    ...auditHeader(html, label(path), { onAbout: path === "about" }),
+  );
   failures.push(
     ...auditMobileMenu(html, label(path), { required: path !== "" }),
   );
+  if (path === "about") failures.push(...auditAbout(html, label(path)));
   failures.push(...auditEntranceMarkup(html, label(path), path === ""));
   failures.push(...auditSvgs(html, label(path)));
 
@@ -2059,8 +2156,11 @@ function llmsItems(text) {
   return items;
 }
 
-/** D9: `## Optional` (llmstxt.org: links an agent can skip when context is short) holds the changelog alone. */
-const OPTIONAL_PATHS = ["changelog"];
+/**
+ * D9: `## Optional` (llmstxt.org: links an agent can skip when context is short) holds the changelog and the About page
+ * (#398), neither of which is how to use the tool.
+ */
+const OPTIONAL_PATHS = ["changelog", "about"];
 
 async function auditLlms(dist, descriptions) {
   const failures = [];
@@ -2150,7 +2250,7 @@ function auditNotFound(html) {
   return failures;
 }
 
-// The Dox page (#309 D6): the one page that is neither one of the 30 nor the 404.
+// The Dox page (#309 D6): the one page that is neither one of the 31 nor the 404.
 const DOX_URL = `${ORIGIN}dox/`;
 const DOX_TITLE = "Dox · @northguild/worktree";
 /** The island's chunk, `DoxPage.<hash>.js`; the hive's stylesheet is told by what it holds, below. */
@@ -2174,7 +2274,7 @@ async function loadsDoxCode(html, dist) {
   return false;
 }
 
-/** `/dox/`: not one of the 30 pages, so none of `auditPage`'s rules apply; these are its own. Returns failure rules. */
+/** `/dox/`: not one of the 31 pages, so none of `auditPage`'s rules apply; these are its own. Returns failure rules. */
 async function auditDox(dist) {
   const failures = [];
   const fail = (rule) => failures.push(`/dox/: ${rule}`);

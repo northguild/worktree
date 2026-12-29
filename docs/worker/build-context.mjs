@@ -68,6 +68,8 @@ export function stripMdx(raw) {
       // keep the content, turn each tab into a label line and drop the tags themselves.
       .replace(/^[ \t]*<TabItem\s+label="([^"]*)"[^>]*>[ \t]*$/gm, "**$1:**")
       .replace(/^[ \t]*<\/?(Tabs|TabItem)\b[^>]*>[ \t]*$/gm, "")
+      // A component on a line of its own (`<OwnerCards />`, #398) has no prose here: its words live in the component.
+      .replace(/^[ \t]*<[A-Z]\w*[ \t]*\/>[ \t]*$/gm, "")
       // Remove inline JSX expressions {something}
       .replace(/\{[^}]*\}/g, "")
       // Collapse multiple blank lines to one
