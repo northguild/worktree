@@ -296,7 +296,8 @@ If gmt adopts the same accent it moves into `@northguild/theme`, and these overr
   the dialog's pairs; change both together. Search runs only on a build: `pnpm docs:build`, then
   `pnpm --filter docs exec astro preview`.
 - **The scrollbar** is one rule in `theme.css` for the whole site: thin, with an accent thumb on a clear track, at the
-  faintest strength that keeps 3:1 (`--site-scrollbar-thumb`, a value per theme).
+  faintest strength that keeps 3:1 (`--site-scrollbar-thumb`, a value per theme). The page keeps the bar's room
+  (`scrollbar-gutter: stable`), so the header does not shift between a short page and a long one.
 - **The 404** (`src/content/docs/404.md`) is a splash page headed `fatal: no such branch`, with a broken-twig graphic
   (inline SVG, `aria-hidden`). `audit-dist.mjs` asserts the heading is a git error line and that every `<svg>` on every page is
   hidden or named.

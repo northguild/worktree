@@ -138,7 +138,9 @@
    3:1 allows on the page, the sidebar and a raised surface: 48% in the dark theme, 63% in the light one, where the ink
    is darker against a pale ground (docs/scripts/theme-contrast.mjs, "scrollbar thumb ..."). `scrollbar-color`
    inherits and `scrollbar-width` does not, hence the universal selector for the width. Chrome lets these standard
-   properties replace Expressive Code's `::-webkit-scrollbar` rules; Safari, which lacks `scrollbar-color`, keeps them. */
+   properties replace Expressive Code's `::-webkit-scrollbar` rules; Safari, which lacks `scrollbar-color`, keeps them.
+   The page keeps the bar's room even when it does not scroll, so the header does not shift between a short page and
+   a long one; as on northguild.dev and gmt. */
 :root {
   --site-scrollbar-thumb: color-mix(
     in srgb,
@@ -146,6 +148,7 @@
     transparent
   );
   scrollbar-color: var(--site-scrollbar-thumb) transparent;
+  scrollbar-gutter: stable;
 }
 
 [data-theme="light"] {
