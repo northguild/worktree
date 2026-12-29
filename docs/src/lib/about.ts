@@ -1,7 +1,8 @@
 /**
  * The About page's facts (#398), as northguild.dev's About page has them (northguild/northguild.dev,
  * apps/site/src/pages/about.astro, data/projects.ts and data/links.ts at commit 897911e8). The page keeps that page's
- * sections, order and wording, and changes only the project list: northguild.dev first, then GMT.
+ * sections, order and wording, with two changes: the project list (northguild.dev first, then GMT), and a shorter star
+ * text (WaysToHelp.astro), which keeps the three cards in "Other ways to help" about the same length, as on GMT's.
  */
 
 /** NorthGuild's Discord invite, the header's too (SocialIcons.astro). */

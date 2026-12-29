@@ -6,7 +6,7 @@
  *
  * Per page: a unique `<meta name="description">` of at most 155 characters; one `<link rel="canonical">` in the D3
  * form; Open Graph and Twitter tags; JSON-LD of the right types (`BreadcrumbList` only on a nested page, D10); and
- * no Dox code, which loads on `/dox/` alone (#309, below). Per site: a sitemap listing exactly the 30 URLs, a
+ * no Dox code, which loads on `/dox/` alone (#309, below). Per site: a sitemap listing exactly the 31 URLs, a
  * `404.html`, a landing at the root (a heading and a "Get started" link to /getting-started/), and no `shuding/nextra` string anywhere.
  *
  * Also per page (phase 8): the "Last updated" date equals `git log --follow -1` for the page's source file (D11). It
@@ -16,7 +16,7 @@
  * footer once had (licence, CLI version, maintainers); and no page shows the northguild organisation's GitHub avatar,
  * the second logo the footer once carried beside the header's mark; no id appears twice on a page; and the landing has one
  * link action ("Get started"), one "Ask Dox" link to /dox/, and no section below the hero. Per site: `llms.txt`
- * (D13) is a llmstxt.org file listing the same 30 URLs, each with a title and the page's own description.
+ * (D13) is a llmstxt.org file listing the same 31 URLs, each with a title and the page's own description.
  *
  * Also (phase 9, accessibility): every button has an accessible name (an icon-only one needs an `aria-label`, an
  * `aria-labelledby` or a `title`), and a name that stands beside visible text contains it (WCAG 2.5.3); every
@@ -96,7 +96,7 @@
  * 404 loads Dox code: the island's chunk, or the stylesheet that carries the hive.
  *
  * Also (#309 phase 4, D2, the links to /dox/): the chat is a page, and its entry points are plain links. On every page and
- * the 404 the `<header>` has one link to /worktree/dox/ named "Chat with Dox", first in the right group; it carries `aria-current="page"` on /dox/ and nowhere else; every page with a sidebar (the 30 but the
+ * the 404 the `<header>` has one link to /worktree/dox/ named "Chat with Dox", first in the right group; it carries `aria-current="page"` on /dox/ and nowhere else; every page with a sidebar (the 31 but the
  * landing) has a mobile menu (`mobile-preferences`), and the menu has the same link before the social icons; and the landing
  * has one "Ask Dox" link to /worktree/dox/ and no "Ask Dox" button. The launcher, the bubble and the shortcut are gone,
  * so their rules are too; "Dox code on /dox/ alone" (`auditDox`) is what keeps the chat from loading elsewhere.
@@ -195,7 +195,7 @@ const CARD_URL = new RegExp(
 
 /**
  * The share-card rules (#286 D6, D9) for one page's HTML, as failure rules without a page prefix. `key` is the card the
- * page must name: its path (`commands/branch`), or `site` for the landing, the 404 and `/dox/`. A page of the 30 reaches it
+ * page must name: its path (`commands/branch`), or `site` for the landing, the 404 and `/dox/`. A page of the 31 reaches it
  * from `auditPage`, the 404 from `auditSite` and `/dox/` from `auditDox`, because those two have rule sets of their own.
  */
 function auditShare(html, dist, key) {
@@ -748,7 +748,7 @@ function auditHeader(html, where, { onDox = false, onAbout = false } = {}) {
 /**
  * The mobile menu (Starlight's `mobile-preferences`, on the pages with a sidebar) repeats the Dox link before the social
  * icons, because below 50rem the header shows only the gear and Dox, the heart, GitHub and Discord are left to the menu (gmt's MobileMenuFooter.astro). Every one of
- * the 30 pages but the landing has a sidebar, so the caller says where a menu must be (`required`) and a page there with
+ * the 31 pages but the landing has a sidebar, so the caller says where a menu must be (`required`) and a page there with
  * none fails: a probe that stopped matching the build would otherwise skip the rule on every page and pass. The class is
  * matched as a token, not as the start of the attribute. The landing, the 404 and /dox/ have no menu to check.
  */
@@ -2250,7 +2250,7 @@ function auditNotFound(html) {
   return failures;
 }
 
-// The Dox page (#309 D6): the one page that is neither one of the 30 nor the 404.
+// The Dox page (#309 D6): the one page that is neither one of the 31 nor the 404.
 const DOX_URL = `${ORIGIN}dox/`;
 const DOX_TITLE = "Dox · @northguild/worktree";
 /** The island's chunk, `DoxPage.<hash>.js`; the hive's stylesheet is told by what it holds, below. */
@@ -2274,7 +2274,7 @@ async function loadsDoxCode(html, dist) {
   return false;
 }
 
-/** `/dox/`: not one of the 30 pages, so none of `auditPage`'s rules apply; these are its own. Returns failure rules. */
+/** `/dox/`: not one of the 31 pages, so none of `auditPage`'s rules apply; these are its own. Returns failure rules. */
 async function auditDox(dist) {
   const failures = [];
   const fail = (rule) => failures.push(`/dox/: ${rule}`);

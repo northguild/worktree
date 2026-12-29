@@ -65,8 +65,12 @@ async function fromGitHub<T>(
 }
 
 /** When the login's 10 most recently updated merged pull requests in `repos`
-    were merged, or null when GitHub does not answer in full. A merge updates
-    a pull request, so the latest merge is among them. */
+    were merged, or null when GitHub does not answer in full. The search API
+    cannot sort by merge time, and a merge updates a pull request, so the
+    latest merge is nearly always among them. It drops out only if 10 older
+    merged pull requests are updated after it (a comment, a label, a bot
+    note), and then that owner can be listed second when they should be
+    first: a wrong order, never a wrong fact. */
 async function mergeTimes(
   login: string,
   repos: string[],
